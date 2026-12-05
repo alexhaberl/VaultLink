@@ -44,7 +44,8 @@ rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 rustix = { version = "1", features = ["fs", "process"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-pki-types = "1"
-rustls-acme = "0.15.3"
+# Keep upstream PR #104 until its Chrono removal ships on crates.io.
+rustls-acme = { git = "https://github.com/alexhaberl/rustls-acme", rev = "383919d8d04bb0d18ebe5d42927a804d9d7bd855", version = "0.15.4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.11"

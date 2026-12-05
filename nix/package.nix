@@ -2,6 +2,7 @@
 , source ? import ./source.nix { inherit lib; root = ../.; }
 , packageVersion ? (builtins.fromTOML (builtins.readFile ../Cargo.toml)).package.version
 , cargoLockFile ? ../Cargo.lock
+, cargoLockOutputHashes ? { }
 }:
 let
   toolchain = rust-bin.fromRustupToolchainFile ../rust-toolchain.toml;
@@ -10,7 +11,10 @@ in rustPlatform.buildRustPackage {
   pname = "vaultlink";
   version = packageVersion;
   src = source;
-  cargoLock.lockFile = cargoLockFile;
+  cargoLock = {
+    lockFile = cargoLockFile;
+    outputHashes = cargoLockOutputHashes;
+  };
   cargoBuildFlags = [ "--bin" "vaultlink" ];
   # Native CI runs the Rust suite on both architectures. The Nix derivation
   # builds the release payload; booted NixOS tests exercise that exact output.

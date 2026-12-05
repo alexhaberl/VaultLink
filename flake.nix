@@ -23,7 +23,11 @@
         }));
     in {
       packages = forSystems (system: pkgs:
-        let vaultlink = pkgs.callPackage ./nix/package.nix { };
+        let
+          vaultlink = pkgs.callPackage ./nix/package.nix {
+            cargoLockOutputHashes."rustls-acme-0.15.4" =
+              "sha256-HZYCo1QyQK8KM1B/+gywJRV8hD0JQXJM9ttZOkHDMew=";
+          };
         in { inherit vaultlink; default = vaultlink; });
 
       nixosModules.default = import ./nix/module.nix { inherit self; };
