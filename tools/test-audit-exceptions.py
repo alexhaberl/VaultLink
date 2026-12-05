@@ -99,13 +99,34 @@ class ExceptionTests(unittest.TestCase):
 
     def test_versions_sources_and_published_bytes_are_pinned(self):
         for name, (version, checksum, _) in POLICY.REVIEWED.items():
-            for before, after in [(f'version = "{version}"', 'version = "0.99.0"'),
-                                  (checksum, '0' * 64),
-                                  (POLICY.REGISTRY, 'git+https://example.invalid/crypto')]:
+            source = POLICY.WEBAUTHN_LOCK_SOURCE if name == "webauthn_rp" else POLICY.REGISTRY
+            mutations = [(f'version = "{version}"', 'version = "0.99.0"'),
+                         (source, 'git+https://example.invalid/crypto')]
+            if checksum is not None:
+                mutations.append((checksum, '0' * 64))
+            for before, after in mutations:
                 with self.subTest(name=name, before=before):
                     self.mutate_package(name, lambda block: block.replace(before, after))
                     with self.assertRaisesRegex(ValueError, 'version or published source changed'):
                         POLICY.check_dependencies(self.root)
+
+    def test_webauthn_lockfile_rejects_another_git_revision(self):
+        for marker in ('?rev=', '#'):
+            with self.subTest(marker=marker):
+                self.mutate_package('webauthn_rp', lambda block: block.replace(
+                    marker + POLICY.WEBAUTHN_PIN['rev'], marker + '0' * 40))
+                with self.assertRaisesRegex(ValueError, 'version or published source changed'):
+                    POLICY.check_dependencies(self.root)
+
+    def test_webauthn_manifest_rejects_another_git_revision_or_url(self):
+        path = self.root / 'Cargo.toml'
+        original = path.read_text(encoding="utf-8")
+        for before, after in [(POLICY.WEBAUTHN_PIN['rev'], '0' * 40),
+                              (POLICY.WEBAUTHN_PIN['git'], 'https://example.invalid/webauthn')]:
+            with self.subTest(before=before):
+                path.write_text(original.replace(before, after), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, 'source or features changed'):
+                    POLICY.check_dependencies(self.root)
 
     def test_duplicate_crypto_version_is_rejected(self):
         with (self.root / 'Cargo.lock').open('a', encoding="utf-8") as lock:
