@@ -1,5 +1,5 @@
 # Direct release tools and every package added or changed relative to the
-# digest-pinned rust:1.100.0-trixie base. Refresh only against debian-snapshot.sources.
+# digest-pinned rust:1.100.1-trixie base. Refresh only against debian-snapshot.sources.
 build-essential=12.12
 ca-certificates=20250419+deb13u1
 clang=1:19.0-63
@@ -19,15 +19,15 @@ libllvm19=1:19.1.7-3+b1
 libobjc-14-dev=14.2.0-19
 libobjc4=14.2.0-19
 libsodium23=1.0.18-1+deb13u1
-libssl-dev=3.5.7-1~deb13u3
-libssl3t64=3.5.7-1~deb13u3
+libssl-dev=3.5.10-1~deb13u1
+libssl3t64=3.5.10-1~deb13u1
 libsystemd-shared=257.13-1~deb13u1
 libunwind8=1.8.1-0.1
 libz3-4=4.13.3-1
 llvm-19-linker-tools=1:19.1.7-3+b1
 minisign=0.12-1
-openssl=3.5.7-1~deb13u3
-openssl-provider-legacy=3.5.7-1~deb13u3
+openssl=3.5.10-1~deb13u1
+openssl-provider-legacy=3.5.10-1~deb13u1
 passwd=1:4.17.4-2
 pkg-config=1.8.1-4
 python3=3.13.5-1
