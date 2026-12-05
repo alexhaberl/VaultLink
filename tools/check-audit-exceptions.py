@@ -10,7 +10,16 @@ import tomllib
 
 ADVISORIES = ["RUSTSEC-2023-0071", "RUSTSEC-2026-0387"]
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+WEBAUTHN_PIN = {
+    "git": "https://github.com/alexhaberl/webauthn_rp",
+    "rev": "3e938907f2a374a16d6e193529d8e5e7d466d819",
+    "version": "=0.3.0",
+    "default-features": False,
+    "features": ["bin", "serde_relaxed"],
+}
+WEBAUTHN_LOCK_SOURCE = "git+{git}?rev={rev}#{rev}".format(**WEBAUTHN_PIN)
 # Versions, published bytes, and every incoming edge reviewed on 2026-10-24.
+# Review of the exact WebAuthn Git revision is recorded in SECURITY.md.
 # A new consumer or even a patched version needs an explicit reassessment.
 REVIEWED = {
     "crypto-bigint": ("0.5.5", "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76", {"elliptic-curve"}),
@@ -20,7 +29,7 @@ REVIEWED = {
     "p256": ("0.13.2", "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b", {"webauthn_rp"}),
     "p384": ("0.13.1", "fe42f1670a52a47d448f14b6a5c61dd78fce51856e68edaa38f7ae3a46b8d6b6", {"webauthn_rp"}),
     "rsa": ("0.9.10", "b8573f03f5883dcaebdfcf4725caa1ecb9c15b2ef50c43a07b816e06799bb12d", {"webauthn_rp"}),
-    "webauthn_rp": ("0.3.0", "a3a3b672b5e6ffc799106fb40c86d5787e331d5491452ffc3eb616b418e04e85", {"vaultlink"}),
+    "webauthn_rp": ("0.3.0", None, {"vaultlink"}),
 }
 
 
@@ -62,7 +71,8 @@ def check_dependencies(root):
         matches = [package for package in packages if package["name"] == name]
         require(len(matches) == 1, f"{name}: exactly one reviewed version is required")
         package = matches[0]
-        require(package["version"] == version and package.get("source") == REGISTRY
+        source = WEBAUTHN_LOCK_SOURCE if name == "webauthn_rp" else REGISTRY
+        require(package["version"] == version and package.get("source") == source
                 and package.get("checksum") == checksum,
                 f"{name}: version or published source changed; reassess the timing exception")
         parents = [parent for parent in packages
@@ -72,9 +82,8 @@ def check_dependencies(root):
                 f"{name}: dependency path changed; exception covers only WebAuthn public-key verification")
 
     manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
-    require(manifest["dependencies"]["webauthn_rp"] == {
-        "version": "=0.3.0", "default-features": False, "features": ["bin", "serde_relaxed"],
-    }, "webauthn_rp features changed; review the verification-only exception")
+    require(manifest["dependencies"]["webauthn_rp"] == WEBAUTHN_PIN,
+            "webauthn_rp source or features changed; review the verification-only exception")
 
     # Cargo.lock does not record features. Alternate/aliased declarations in
     # dev, build, workspace, or target tables can otherwise enable new ones

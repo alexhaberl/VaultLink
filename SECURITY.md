@@ -98,7 +98,7 @@ Reviewed on 2026-10-24: `.cargo/audit.toml`, native CI, and the independent
 frozen-candidate audit allow exactly `RUSTSEC-2023-0071` and
 `RUSTSEC-2026-0387`; warnings and all other advisories still fail. The
 supply-chain policy validates both audit entry points and pins every
-incoming dependency edge, version, registry source, and checksum from
+incoming dependency edge, version, and source from
 `crypto-bigint`, `elliptic-curve`, `ecdsa`, `primeorder`, `p256`, `p384`,
 `rsa`, and `webauthn_rp` back to VaultLink. The candidate audit applies the
 trusted checkout's dependency checks to the frozen candidate's own manifest
@@ -106,6 +106,14 @@ and lockfile before allowing either exception; candidate code and candidate
 audit settings are never executed or trusted. Negative tests reject extra
 consumers, changed sources/versions/features, and expanded ignore lists.
 The existing RS256 rejection and regression tests remain mandatory.
+
+Reviewed on 2026-12-05 for the pinned WebAuthn 0.3.0 fork. The patch updates
+Ed25519-Dalek and the trait imports needed to use it alongside the existing
+ECDSA and RSA implementations. The reviewed RSA and ECDSA dependency paths,
+registry sources, and checksums remain pinned, and the verification-only
+and RS256 regression tests pass. The WebAuthn manifest and lockfile must
+both select the exact reviewed Git revision.
+[Reviewed source](https://github.com/alexhaberl/webauthn_rp/commit/3e938907f2a374a16d6e193529d8e5e7d466d819)
 
 Re-review both exceptions for every release. Remove this exception when a
 supported WebAuthn dependency can use the fixed bigint implementation, and
