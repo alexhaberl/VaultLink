@@ -227,9 +227,9 @@ async fn serve_application(
                     .cache(rustls_acme::caches::DirCache::new(cache_dir))
                     .directory_lets_encrypt(!config.tls.letsencrypt_staging)
                     .state();
-                let acceptor = tls_acceptor::StandaloneTlsAcceptor::new(
-                    acme_state.default_rustls_config(),
-                )?.with_acme_validation();
+                let acceptor =
+                    tls_acceptor::StandaloneTlsAcceptor::new(acme_state.default_rustls_config())?
+                        .with_acme_validation();
                 tokio::spawn(async move {
                     while let Some(event) = acme_state.next().await {
                         match event {
