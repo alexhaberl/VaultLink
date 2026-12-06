@@ -36,7 +36,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 mime_guess = "2"
 memchr = "2"
 percent-encoding = "2"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rand = "0.10"
 rpassword = "7"
 r2d2 = "0.8"
