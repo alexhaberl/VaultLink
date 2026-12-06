@@ -27,8 +27,8 @@
           vaultlink = pkgs.callPackage ./nix/package.nix {
             cargoLockOutputHashes."rustls-acme-0.15.4" =
               "sha256-HZYCo1QyQK8KM1B/+gywJRV8hD0JQXJM9ttZOkHDMew=";
-            cargoLockOutputHashes."webauthn_rp-0.3.0" =
-              "sha256-jCjMrCeX8kM+YD9e77kYqIGqss/IAn7jHiEtYjI0BPo=";
+            cargoLockOutputHashes."webauthn_rp-0.4.0+spec-3" =
+              "sha256-ByBKhWFbCS0FjZuPNnkz/M2CNgpgVEoSQroGWYEjA/A=";
           };
         in { inherit vaultlink; default = vaultlink; });
 

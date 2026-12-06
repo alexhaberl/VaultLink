@@ -700,17 +700,17 @@ for tool in 'cargo-cyclonedx --version 0.5.9' 'cargo-audit --version 0.22.2'; do
         || report "native package builder is missing pinned $tool"
 done
 
-if ! python3 tools/check-audit-exceptions.py; then
-    report "WebAuthn timing advisory exceptions or reviewed dependency paths changed"
+if ! grep -Fxq '        run: cargo audit --deny warnings' .github/workflows/ci.yml \
+    || ! grep -Fxq "cargo audit --deny warnings \\" tools/audit-release-candidate.sh \
+    || grep -Fq -- '--ignore' .github/workflows/ci.yml tools/audit-release-candidate.sh \
+    || ! grep -Fxq 'ignore = []' .cargo/audit.toml; then
+    report "CI and candidate audits must deny warnings and run without exceptions"
 fi
-if ! python3 tools/test-audit-exceptions.py; then
-    report "audit exception policy negative tests failed"
-fi
-if [ "$(grep -F -c 'fn registration_never_advertises_the_unpatched_rs256_path()' src/webauthn.rs || true)" -ne 1 ] \
+if [ "$(grep -F -c 'fn registration_advertises_only_rollback_compatible_algorithms()' src/webauthn.rs || true)" -ne 1 ] \
     || [ "$(grep -F -c 'fn authentication_rejects_persisted_rs256_credentials()' src/webauthn.rs || true)" -ne 1 ] \
     || ! grep -F -q 'remove(CoseAlgorithmIdentifier::Rs256)' src/webauthn.rs \
     || ! grep -F -q 'CompressedPubKey::Rsa(_)' src/webauthn.rs; then
-    report "the RSA audit exception must retain registration and persisted/authentication RS256 negative tests"
+    report "WebAuthn must retain the registration and persisted/authentication algorithm tests"
 fi
 
 if ! grep -E -q '^COPY Cargo\.toml Cargo\.lock rust-toolchain\.toml Makefile clippy\.toml \.dockerignore \.gitleaksignore \./$' "$smoke_dockerfile" \

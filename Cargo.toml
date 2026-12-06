@@ -63,7 +63,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
 tempfile = "3"
 # Keep the 0.3.0 API while using the patched Curve25519-Dalek release.
-webauthn_rp = { git = "https://github.com/alexhaberl/webauthn_rp", rev = "3e938907f2a374a16d6e193529d8e5e7d466d819", version = "=0.3.0", default-features = false, features = ["bin", "serde_relaxed"] }
+webauthn_rp = { git = "https://github.com/alexhaberl/webauthn_rp", rev = "073b208083125764dd2c681771604dcead659595", version = "=0.4.0", default-features = false, features = ["bin", "serde_relaxed"] }
 zeroize = "1.9"
 
 [dev-dependencies]

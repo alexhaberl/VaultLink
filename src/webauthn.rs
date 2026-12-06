@@ -15,14 +15,17 @@ use webauthn_rp::{
             NonDiscoverableAuthenticationServerState, NonDiscoverableCredentialRequestOptions,
         },
         register::{
-            CoseAlgorithmIdentifier, CoseAlgorithmIdentifiers, PublicKeyCredentialCreationOptions,
+            CoseAlgorithmIdentifier, CoseAlgorithmIdentifiers, CredentialCreationOptions,
             PublicKeyCredentialUserEntity, RegistrationServerState,
             RegistrationVerificationOptions, UserHandle64, USER_HANDLE_MAX_LEN,
         },
         AsciiDomain, Credentials, PublicKeyCredentialDescriptor, RpId,
     },
     response::{
-        register::{bin::MetadataOwned, CompressedPubKey, DynamicState, StaticState},
+        register::{
+            AuthenticationExtensionsPrfOutputs, CompressedPubKey, CompressedPubKeyOwned,
+            DynamicState, StaticState,
+        },
         AuthTransports, CredentialId,
     },
     AuthenticatedCredential, NonDiscoverableAuthentication64, RegisteredCredential, Registration,
@@ -33,22 +36,57 @@ const CEREMONY_TIMEOUT_MS: u32 = 10 * 60 * 1_000;
 const MAX_PENDING_CEREMONIES: usize = 1024;
 const CREDENTIAL_BLOB_VERSION: u8 = 1;
 
-type OwnedPublicKey = CompressedPubKey<[u8; 32], [u8; 32], [u8; 48], Vec<u8>>;
-type OwnedStaticState = StaticState<OwnedPublicKey>;
+type OwnedStaticState = StaticState<CompressedPubKeyOwned>;
 
 fn ensure_supported_static_state(state: &OwnedStaticState) -> Result<(), WebAuthnServiceError> {
-    if matches!(state.credential_public_key, CompressedPubKey::Rsa(_)) {
-        return Err(WebAuthnServiceError::Ceremony(
+    match state.credential_public_key {
+        CompressedPubKey::Ed25519(_) | CompressedPubKey::P256(_) | CompressedPubKey::P384(_) => {
+            Ok(())
+        }
+        CompressedPubKey::Rsa(_) => Err(WebAuthnServiceError::Ceremony(
             "RS256 WebAuthn credentials are not supported".into(),
-        ));
+        )),
+        CompressedPubKey::MlDsa87(_)
+        | CompressedPubKey::MlDsa65(_)
+        | CompressedPubKey::MlDsa44(_) => Err(WebAuthnServiceError::Ceremony(
+            "ML-DSA WebAuthn credentials cannot be stored in blob version 1".into(),
+        )),
     }
-    Ok(())
 }
 
+// Keep the v1 WebAuthn blob readable by v0.7.2. webauthn_rp 0.4 moved the
+// persisted PRF output from metadata into the static state used for verification.
 fn decode_supported_static_state(data: &[u8]) -> Result<OwnedStaticState, WebAuthnServiceError> {
-    let state = OwnedStaticState::decode(data).map_err(WebAuthnServiceError::ceremony)?;
+    let mut encoded = Vec::with_capacity(data.len() + 1);
+    encoded.extend_from_slice(data);
+    encoded.push(0); // PRF is read from v1 metadata separately.
+    let state = OwnedStaticState::decode(&encoded).map_err(WebAuthnServiceError::ceremony)?;
     ensure_supported_static_state(&state)?;
     Ok(state)
+}
+
+fn decode_legacy_prf(
+    mut metadata: &[u8],
+) -> Result<Option<AuthenticationExtensionsPrfOutputs>, WebAuthnServiceError> {
+    take_flag(&mut metadata)?; // Attestation type has two discriminants.
+    take_array::<16>(&mut metadata)?; // AAGUID
+    if take_flag(&mut metadata)? {
+        take_u8(&mut metadata)?; // minPinLength
+    }
+    if take_flag(&mut metadata)? && take_flag(&mut metadata)? {
+        take_flag(&mut metadata)?; // credProps.rk
+    }
+    let prf = take_flag(&mut metadata)?
+        .then(|| {
+            take_flag(&mut metadata).map(|enabled| AuthenticationExtensionsPrfOutputs { enabled })
+        })
+        .transpose()?;
+    if take_u8(&mut metadata)? > 2 || !metadata.is_empty() {
+        return Err(WebAuthnServiceError::Ceremony(
+            "invalid WebAuthn credential metadata".into(),
+        ));
+    }
+    Ok(prf)
 }
 
 fn session_key(session_token: &str) -> String {
@@ -150,7 +188,7 @@ impl StoredCredential {
         let dynamic_state = take_array::<7>(&mut input)?;
         DynamicState::decode(dynamic_state).map_err(WebAuthnServiceError::ceremony)?;
         let metadata = take_vec(&mut input)?;
-        MetadataOwned::decode(metadata.as_slice()).map_err(WebAuthnServiceError::ceremony)?;
+        decode_legacy_prf(&metadata)?;
         if !input.is_empty() {
             return Err(WebAuthnServiceError::Ceremony(
                 "trailing data in WebAuthn credential blob".into(),
@@ -171,21 +209,32 @@ impl StoredCredential {
     ) -> Result<Self, WebAuthnServiceError> {
         let (id, transports, user_id, static_state, dynamic_state, metadata) =
             credential.into_parts();
-        let static_state = static_state
+        let mut static_bytes = static_state
             .encode()
             .map_err(WebAuthnServiceError::ceremony)?;
-        decode_supported_static_state(&static_state)?;
+        // The 0.4 static state ends with the PRF presence tag and optional bool.
+        let prf_len = 1 + usize::from(static_state.client_extension_results.prf.is_some());
+        let prf = static_bytes.split_off(static_bytes.len() - prf_len);
+        decode_supported_static_state(&static_bytes)?;
+
+        let mut metadata_bytes = metadata.encode().map_err(WebAuthnServiceError::ceremony)?;
+        // v1 stores the PRF result just before the final resident-key byte.
+        let resident_key = metadata_bytes.pop().ok_or_else(|| {
+            WebAuthnServiceError::Ceremony("missing WebAuthn resident-key metadata".into())
+        })?;
+        metadata_bytes.extend_from_slice(&prf);
+        metadata_bytes.push(resident_key);
         Ok(Self {
             id: id.as_ref().to_vec(),
             transports: transports
                 .encode()
                 .map_err(WebAuthnServiceError::ceremony)?,
             user_id: user_id.encode().map_err(WebAuthnServiceError::ceremony)?,
-            static_state,
+            static_state: static_bytes,
             dynamic_state: dynamic_state
                 .encode()
                 .map_err(WebAuthnServiceError::ceremony)?,
-            metadata: metadata.encode().map_err(WebAuthnServiceError::ceremony)?,
+            metadata: metadata_bytes,
         })
     }
 
@@ -215,9 +264,9 @@ impl StoredCredential {
         &self.id
     }
 
-    fn descriptor(&self) -> Result<PublicKeyCredentialDescriptor<Vec<u8>>, WebAuthnServiceError> {
+    fn descriptor(&self) -> Result<PublicKeyCredentialDescriptor<Box<[u8]>>, WebAuthnServiceError> {
         Ok(PublicKeyCredentialDescriptor {
-            id: CredentialId::<Vec<u8>>::decode(self.id.clone())
+            id: CredentialId::<Box<[u8]>>::decode(self.id.clone().into_boxed_slice())
                 .map_err(WebAuthnServiceError::ceremony)?,
             transports: AuthTransports::decode(self.transports)
                 .map_err(WebAuthnServiceError::ceremony)?,
@@ -245,6 +294,16 @@ fn take_u8(input: &mut &[u8]) -> Result<u8, WebAuthnServiceError> {
     };
     *input = rest;
     Ok(*value)
+}
+
+fn take_flag(input: &mut &[u8]) -> Result<bool, WebAuthnServiceError> {
+    match take_u8(input)? {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(WebAuthnServiceError::Ceremony(
+            "invalid WebAuthn credential metadata flag".into(),
+        )),
+    }
 }
 
 fn take_vec(input: &mut &[u8]) -> Result<Vec<u8>, WebAuthnServiceError> {
@@ -424,36 +483,30 @@ impl WebAuthnService {
     ) -> Result<PreparedRegistration, WebAuthnServiceError> {
         let user_id = user_handle(admin_id)?;
         let user = PublicKeyCredentialUserEntity {
-            name: username
-                .try_into()
-                .map_err(WebAuthnServiceError::ceremony)?,
+            name: username,
             id: &user_id,
-            display_name: Some(
-                username
-                    .try_into()
-                    .map_err(WebAuthnServiceError::ceremony)?,
-            ),
+            display_name: username,
         };
         let excluded = existing
             .iter()
             .map(StoredCredential::descriptor)
             .collect::<Result<Vec<_>, _>>()?;
         let mut options =
-            PublicKeyCredentialCreationOptions::second_factor(&self.inner.rp_id, user, excluded);
-        // rsa 0.9 has no fixed release for RUSTSEC-2023-0071. webauthn_rp
-        // depends on it unconditionally, so make its verification path
-        // unreachable: fresh-schema installations never accept or advertise
-        // RS256 credentials.
-        options.pub_key_cred_params =
-            CoseAlgorithmIdentifiers::default().remove(CoseAlgorithmIdentifier::Rs256);
-        options.timeout = NonZeroU32::new(CEREMONY_TIMEOUT_MS)
+            CredentialCreationOptions::second_factor(&self.inner.rp_id, user, excluded);
+        // Keep the accepted algorithms compatible with previous VaultLink builds.
+        options.public_key.pub_key_cred_params = CoseAlgorithmIdentifiers::default()
+            .remove(CoseAlgorithmIdentifier::Rs256)
+            .remove(CoseAlgorithmIdentifier::Mldsa87)
+            .remove(CoseAlgorithmIdentifier::Mldsa65)
+            .remove(CoseAlgorithmIdentifier::Mldsa44);
+        options.public_key.timeout = NonZeroU32::new(CEREMONY_TIMEOUT_MS)
             .ok_or_else(|| WebAuthnServiceError::Ceremony("invalid WebAuthn timeout".into()))?;
         let (state, client) = options
             .start_ceremony()
             .map_err(WebAuthnServiceError::ceremony)?;
         Ok(PreparedRegistration {
             key,
-            challenge: serde_json::json!({ "publicKey": client }),
+            challenge: serde_json::to_value(client).map_err(WebAuthnServiceError::ceremony)?,
             admin_id,
             state,
         })
@@ -496,14 +549,13 @@ impl WebAuthnService {
             }
         }
         let mut options =
-            NonDiscoverableCredentialRequestOptions::second_factor(&self.inner.rp_id, allowed)
-                .map_err(WebAuthnServiceError::ceremony)?;
-        options.options().timeout = NonZeroU32::new(CEREMONY_TIMEOUT_MS)
+            NonDiscoverableCredentialRequestOptions::second_factor(&self.inner.rp_id, allowed);
+        options.options.timeout = NonZeroU32::new(CEREMONY_TIMEOUT_MS)
             .ok_or_else(|| WebAuthnServiceError::Ceremony("invalid WebAuthn timeout".into()))?;
         let (state, client) = options
             .start_ceremony()
             .map_err(WebAuthnServiceError::ceremony)?;
-        let challenge = serde_json::json!({ "publicKey": client });
+        let challenge = serde_json::to_value(client).map_err(WebAuthnServiceError::ceremony)?;
         let mut pending = ceremony_map(&self.inner.authentications, "WebAuthn authentications");
         pending.retain(|_, value| value.created.elapsed() < CEREMONY_TTL);
         let key = session_key(session_token);
@@ -559,7 +611,8 @@ impl WebAuthnService {
             .map_err(WebAuthnServiceError::ceremony)?;
         let user_id =
             UserHandle64::decode(stored.user_id).map_err(WebAuthnServiceError::ceremony)?;
-        let static_state = decode_supported_static_state(stored.static_state.as_slice())?;
+        let mut static_state = decode_supported_static_state(&stored.static_state)?;
+        static_state.client_extension_results.prf = decode_legacy_prf(&stored.metadata)?;
         let dynamic_state =
             DynamicState::decode(stored.dynamic_state).map_err(WebAuthnServiceError::ceremony)?;
         let mut authenticated =
@@ -625,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn registration_never_advertises_the_unpatched_rs256_path() {
+    fn registration_advertises_only_rollback_compatible_algorithms() {
         let service = WebAuthnService::from_public_base_url("https://vault.example").unwrap();
         let options = service
             .start_registration("session", 1, "admin", &[])
@@ -633,14 +686,30 @@ mod tests {
         let algorithms = options["publicKey"]["pubKeyCredParams"]
             .as_array()
             .expect("registration options contain credential parameters");
-        assert!(algorithms.iter().any(|parameter| parameter["alg"] == -7));
-        assert!(algorithms.iter().all(|parameter| parameter["alg"] != -257));
+        let algorithms: Vec<_> = algorithms
+            .iter()
+            .map(|parameter| parameter["alg"].as_i64().unwrap())
+            .collect();
+        assert_eq!(algorithms, [-8, -7, -35]);
+    }
+
+    #[test]
+    fn legacy_metadata_reads_prf_and_validates_optional_fields() {
+        let mut metadata = vec![0; 17]; // None attestation and the AAGUID.
+        metadata.extend_from_slice(&[1, 200]); // Legacy minPinLength accepts any u8.
+        metadata.extend_from_slice(&[1, 1, 0]); // credProps.rk is present and false.
+        metadata.extend_from_slice(&[1, 1, 1]); // PRF enabled, resident key discouraged.
+        assert!(decode_legacy_prf(&metadata).unwrap().unwrap().enabled);
+        assert!(decode_legacy_prf(&metadata[..metadata.len() - 1]).is_err());
+        metadata.push(0);
+        assert!(decode_legacy_prf(&metadata).is_err());
     }
 
     #[test]
     fn authentication_rejects_persisted_rs256_credentials() {
         let mut encoded_static_state = vec![3, 0, 1];
-        encoded_static_state.extend(std::iter::repeat_n(1, 256));
+        encoded_static_state.push(129);
+        encoded_static_state.extend(std::iter::repeat_n(1, 255));
         encoded_static_state.extend_from_slice(&65_537u32.to_le_bytes());
         encoded_static_state.extend_from_slice(&[0, 0]);
         assert!(matches!(

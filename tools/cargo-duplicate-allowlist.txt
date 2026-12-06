@@ -1,21 +1,3 @@
-# Stable WebAuthn/passkey dependencies still span the pre-1.0 and current utility
-# stacks. Re-evaluate when webauthn_rp and the crypto stack converge.
-const-oid
-getrandom
-rand
-rand_core
-
-# Argon2/password hashing, TOTP, XChaCha and WebAuthn currently pull compatible,
-# but distinct crypto generations. Re-evaluate after their stable upgrades.
-block-buffer
-cpufeatures
-crypto-common
-digest
-hmac
-rand-chacha
-sha2
-signature
-
 # scheduled-thread-pool 0.2.8 requires parking_lot 0.13, while r2d2 0.8.10
 # and Tokio 1.54.1 still require parking_lot 0.12. Their lock_api and
 # parking_lot_core dependencies also span two generations. Remove when
@@ -33,10 +15,6 @@ syn
 # and zerofrom-derive 0.1.8 require 0.14. Remove once their macro dependencies
 # converge on one version.
 synstructure
-
-# `--target all` intentionally exposes platform support generations that are not
-# compiled together on one host. Re-evaluate after their parent crates converge.
-r-efi
 
 # The parking_lot_core 0.9/0.10 branches use redox_syscall 0.5/0.9 on Redox.
 # Remove together with the parking_lot generation exceptions above.
