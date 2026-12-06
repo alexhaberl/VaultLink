@@ -16,6 +16,7 @@ default = []
 fuzzing = []
 
 [dependencies]
+arc-swap = "1"
 argon2 = "0.6"
 # VaultLink uses built-in template defaults; avoid the unmaintained TOML config parser.
 askama = { version = "=0.16.1", default-features = false, features = ["derive", "std", "urlencode"] }
@@ -42,7 +43,7 @@ r2d2 = "0.8"
 r2d2_sqlite = "0.36"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 rustix = { version = "1", features = ["fs", "process"] }
-rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-pki-types = "1"
 # Keep upstream PR #104 until its Chrono removal ships on crates.io.
 rustls-acme = { git = "https://github.com/alexhaberl/rustls-acme", rev = "383919d8d04bb0d18ebe5d42927a804d9d7bd855", version = "0.15.4" }

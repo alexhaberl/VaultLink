@@ -1,4 +1,4 @@
-fn install_sighup_handler_for_files(config: &Config, tls: axum_server::tls_rustls::RustlsConfig) {
+fn install_sighup_handler_for_files(config: &Config, tls: tls_acceptor::StandaloneTlsAcceptor) {
     if !config.tls.reload_on_cert_change {
         install_noop_sighup_handler("reload_on_cert_change is disabled");
         return;
@@ -12,11 +12,11 @@ fn install_sighup_handler_for_files(config: &Config, tls: axum_server::tls_rustl
             return;
         };
         while signal.recv().await.is_some() {
-            match load_http1_rustls_config(&cert_file, &key_file).await {
-                Ok(replacement) => {
-                    tls.reload_from_config(replacement.get_inner());
-                    tracing::info!("TLS certificate reloaded after SIGHUP");
-                }
+            match load_http1_rustls_config(&cert_file, &key_file)
+                .await
+                .and_then(|replacement| tls.reload(replacement).map_err(io::Error::other))
+            {
+                Ok(()) => tracing::info!("TLS certificate reloaded after SIGHUP"),
                 Err(error) => {
                     tracing::error!(
                         error = %EscapedLogValue::new(&error),
@@ -31,7 +31,7 @@ fn install_sighup_handler_for_files(config: &Config, tls: axum_server::tls_rustl
 async fn load_http1_rustls_config(
     cert_file: impl AsRef<std::path::Path>,
     key_file: impl AsRef<std::path::Path>,
-) -> io::Result<axum_server::tls_rustls::RustlsConfig> {
+) -> io::Result<Arc<rustls::ServerConfig>> {
     let cert_file = cert_file.as_ref().to_path_buf();
     let key_file = key_file.as_ref().to_path_buf();
     let pem = tokio::task::spawn_blocking(move || {
@@ -46,9 +46,7 @@ async fn load_http1_rustls_config(
             .await?;
     let mut server_config = (*loaded.get_inner()).clone();
     server_config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    Ok(axum_server::tls_rustls::RustlsConfig::from_config(
-        Arc::new(server_config),
-    ))
+    Ok(Arc::new(server_config))
 }
 
 fn install_noop_sighup_handler(reason: &'static str) {
