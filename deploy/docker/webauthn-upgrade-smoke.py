@@ -167,16 +167,21 @@ class TestAuthenticator:
         self.credential_id = secrets.token_bytes(32)
         self.counter = 0
         self.key = work / f"{b64(self.credential_id)}.pem"
-        if algorithm == "ES256":
+        curves = {"ES256": ("prime256v1", 1, 32), "ES384": ("secp384r1", 2, 48)}
+        if algorithm in curves:
+            name, cose_curve, width = curves[algorithm]
             subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt",
-                            "ec_paramgen_curve:prime256v1", "-out", self.key], check=True)
+                            f"ec_paramgen_curve:{name}", "-out", self.key], check=True)
         else:
             subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", self.key], check=True)
         public = subprocess.check_output(["openssl", "pkey", "-in", self.key, "-pubout", "-outform", "DER"])
-        if algorithm == "ES256":
-            require(public[-65] == 4, "Expected an uncompressed P-256 point")
-            # COSE EC2 key with ES256, P-256, x and y.
-            self.cose_key = b"\xa5\x01\x02\x03\x26\x20\x01\x21\x58\x20" + public[-64:-32] + b"\x22\x58\x20" + public[-32:]
+        if algorithm in curves:
+            require(public[-2 * width - 1] == 4, f"Expected an uncompressed {name} point")
+            # COSE EC2 key with algorithm, curve, x and y.
+            cose_alg = b"\x26" if algorithm == "ES256" else b"\x38\x22"
+            x, y = public[-2 * width:-width], public[-width:]
+            self.cose_key = (b"\xa5\x01\x02\x03" + cose_alg + bytes([0x20, cose_curve, 0x21, 0x58, width])
+                             + x + bytes([0x22, 0x58, width]) + y)
         else:
             # COSE OKP key with EdDSA, Ed25519 and x.
             self.cose_key = b"\xa4\x01\x01\x03\x27\x20\x06\x21\x58\x20" + public[-32:]
@@ -194,7 +199,7 @@ class TestAuthenticator:
         csrf = match(rb'data-security-key-register data-csrf="([^"]+)"', page, "registration CSRF token")
         options = client.post_json(REGISTER + "/start", csrf=csrf,
                                    current_password=password, label=self.algorithm)["publicKey"]
-        alg = {"ES256": -7, "Ed25519": -8}[self.algorithm]
+        alg = {"ES256": -7, "ES384": -35, "Ed25519": -8}[self.algorithm]
         require(any(param["alg"] == alg for param in options["pubKeyCredParams"]),
                 f"Registration did not offer {self.algorithm}")
         rp_hash = sha256(options["rp"]["id"].encode())
@@ -223,8 +228,9 @@ class TestAuthenticator:
         credential, client_data = self.response(options["challenge"], "webauthn.get",
                                                 authenticatorData=b64(auth_data))
         message = auth_data + sha256(client_data)
-        if self.algorithm == "ES256":
-            signature = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", self.key], input=message)
+        if self.algorithm != "Ed25519":
+            digest = {"ES256": "-sha256", "ES384": "-sha384"}[self.algorithm]
+            signature = subprocess.check_output(["openssl", "dgst", digest, "-sign", self.key], input=message)
         else:
             # OpenSSL requires a file with a known size for Ed25519's one-shot operation.
             signing_input = self.key.with_suffix(".message")
@@ -276,7 +282,7 @@ def main():
         work = Path(temporary)
         config, database = work / "config.toml", work / "data/data.sqlite"
         totp = setup(baseline, work, config, password)
-        authenticators = [TestAuthenticator(work, algorithm) for algorithm in ("ES256", "Ed25519")]
+        authenticators = [TestAuthenticator(work, algorithm) for algorithm in ("ES256", "ES384", "Ed25519")]
         client = Client(ORIGIN)
         health = "/api/v2/health/ready"
         for stage, binary in (("baseline", baseline), ("upgrade", candidate), ("rollback", baseline)):
