@@ -185,7 +185,8 @@ async fn serve_application(
             CertificateSource::Files => {
                 let tls =
                     load_http1_rustls_config(&config.tls.cert_file, &config.tls.key_file).await?;
-                install_sighup_handler_for_files(config, tls.clone());
+                let acceptor = tls_acceptor::StandaloneTlsAcceptor::new(tls)?;
+                install_sighup_handler_for_files(config, acceptor.clone());
                 let handle = axum_server::Handle::new();
                 install_server_shutdown(handle.clone(), cleanup_coordinator.clone());
                 // HTTP/2 can retain an already-buffered DATA frame without polling
@@ -193,9 +194,14 @@ async fn serve_application(
                 // bypasses Body deadlines and can pin ZIP/memory permits forever.
                 // HTTP/1.1 plus the socket write-idle timeout gives every response
                 // an independently enforceable progress boundary.
-                let mut server = axum_server::bind_rustls(addr, tls)
+                let mut server = axum_server::bind(addr)
+                    .acceptor(acceptor)
                     .map(|acceptor| {
-                        ConnectionLimitAcceptor::new(acceptor, trusted_proxy_peers.clone())
+                        let mut acceptor =
+                            ConnectionLimitAcceptor::new(acceptor, trusted_proxy_peers.clone());
+                        // Preserve the file-backed listener's TLS handshake timeout.
+                        acceptor.accept_timeout = Duration::from_secs(10);
+                        acceptor
                     })
                     .http1_only();
                 harden_http_server(&mut server);
@@ -221,8 +227,9 @@ async fn serve_application(
                     .cache(rustls_acme::caches::DirCache::new(cache_dir))
                     .directory_lets_encrypt(!config.tls.letsencrypt_staging)
                     .state();
-                let acceptor =
-                    acme_acceptor::AcmeHttpAcceptor::new(acme_state.default_rustls_config());
+                let acceptor = tls_acceptor::StandaloneTlsAcceptor::new(
+                    acme_state.default_rustls_config(),
+                )?.with_acme_validation();
                 tokio::spawn(async move {
                     while let Some(event) = acme_state.next().await {
                         match event {
