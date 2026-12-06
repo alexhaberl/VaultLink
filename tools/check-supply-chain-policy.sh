@@ -701,7 +701,7 @@ for tool in 'cargo-cyclonedx --version 0.5.9' 'cargo-audit --version 0.22.2'; do
 done
 
 if ! grep -Fxq '        run: cargo audit --deny warnings' .github/workflows/ci.yml \
-    || ! grep -Fxq 'cargo audit --deny warnings \' tools/audit-release-candidate.sh \
+    || ! grep -Fxq "cargo audit --deny warnings \\" tools/audit-release-candidate.sh \
     || grep -Fq -- '--ignore' .github/workflows/ci.yml tools/audit-release-candidate.sh \
     || ! grep -Fxq 'ignore = []' .cargo/audit.toml; then
     report "CI and candidate audits must deny warnings and run without exceptions"
