@@ -334,8 +334,14 @@ impl RegistrationMutations<'_> {
             ));
         }
         let json = serde_json::to_vec(credential).map_err(WebAuthnServiceError::ceremony)?;
-        let registration =
-            Registration::from_json_custom(&json).map_err(WebAuthnServiceError::ceremony)?;
+        // The browser sends the standard nested response. Keep accepting the
+        // library's flat representation used by existing clients.
+        let registration = if credential.get("response").is_some() {
+            Registration::from_json_relaxed(&json)
+        } else {
+            Registration::from_json_custom(&json)
+        }
+        .map_err(WebAuthnServiceError::ceremony)?;
         let options = RegistrationVerificationOptions::<String, String> {
             allowed_origins: std::slice::from_ref(self.origin),
             ..Default::default()
@@ -536,8 +542,12 @@ impl WebAuthnService {
             ));
         }
         let json = serde_json::to_vec(credential).map_err(WebAuthnServiceError::ceremony)?;
-        let authentication = NonDiscoverableAuthentication64::from_json_custom(&json)
-            .map_err(WebAuthnServiceError::ceremony)?;
+        let authentication = if credential.get("response").is_some() {
+            NonDiscoverableAuthentication64::from_json_relaxed(&json)
+        } else {
+            NonDiscoverableAuthentication64::from_json_custom(&json)
+        }
+        .map_err(WebAuthnServiceError::ceremony)?;
         let index = credentials
             .iter()
             .position(|stored| stored.id.as_slice() == authentication.raw_id().as_ref())
