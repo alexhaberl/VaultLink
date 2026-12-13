@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-This reference describes the supported **0.7.2 release**.
+This reference describes the supported **0.7.3 release**.
 The superseded **0.7.1** release does not have the upload preparation and
 operation-ID routes or require preissued upload IDs. Monitoring and
 service-token routes are available since **0.7.0**, but not in **0.6.0**.

@@ -7,7 +7,7 @@ operational requirements, advisory exceptions, and vulnerability reporting.
 
 ## Supported versions
 
-Release line: `0.7.3` is unreleased development. The currently supported release is `0.7.2`.
+Release line: The currently supported release is `0.7.3`.
 Its supported deployment targets are:
 
 - Native packages for Debian 13 and Ubuntu 24.04/26.04 LTS on amd64/arm64,
@@ -19,7 +19,7 @@ Its supported deployment targets are:
   and [Kubernetes 1.36](docs/KUBERNETES.md) on Linux amd64/arm64 through the
   published, digest-pinned GHCR image and the matching deployment guides.
 
-Versions `0.7.1`, `0.7.0` and `0.6.0` are superseded and no longer supported.
+Versions `0.7.2`, `0.7.1`, `0.7.0` and `0.6.0` are superseded and no longer supported.
 The withdrawn `v0.5.0` archive remains unsupported. Unlisted native OS versions,
 native packages for derivatives, Arch Linux ARM, later rolling Arch snapshots,
 archive installs, and native Windows/macOS hosts are unsupported. Docker Desktop
@@ -33,8 +33,9 @@ lifecycle state and immutable release evidence.
 [VaultLink 0.7.1](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.1)
 was published on 2026-09-22 from qualified commit
 `efdbea07d0e77f9bd89cbde7fd1a706055739e36`. Its immutable native packages
-include rustls 0.23.45 and rustls-webpki 0.103.15. The fix is retained in 0.7.2. Install 0.7.2 for new
-deployments and upgrade existing supported-platform native installations.
+include rustls 0.23.45 and rustls-webpki 0.103.15. Both 0.7.2 and 0.7.3
+retain this fix. Install 0.7.3 for new deployments and upgrade existing
+native installations on supported platforms.
 
 The immutable 0.7.0 packages were built at `0af4612bd3c32a995b19de4cd19ca05ac4fd4855`
 with rustls 0.23.41. They do not contain the later fix in
@@ -45,7 +46,7 @@ covers rustls 0.23.13 through 0.23.44 accepting TLS 1.3 handshake messages
 across encryption-level boundaries. The upstream description does not establish
 a denial-of-service or authentication bypass in VaultLink.
 
-The updater now discovers 0.7.2 through GitHub's latest stable release.
+The updater now discovers 0.7.3 through GitHub's latest stable release.
 For an existing 0.7.1 IP-only proxy configuration, first follow the
 [one-time authenticated proxy migration](docs/PROXY-MIGRATION-071.md).
 Follow the [verified native-package upgrade](docs/UPGRADE-ROLLBACK.md);

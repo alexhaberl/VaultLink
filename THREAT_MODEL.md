@@ -2,25 +2,24 @@
 
 | Field | Value |
 | --- | --- |
-| Last reviewed | 2026-12-13 (0.7.3 candidate review) |
-| Review baseline | 0.7.3 preparation on `e81fbd86b26d365a19bb7fb6d6ec06da19956cac` |
-| Applies to | 0.7.3 candidate native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
-| Companion documents | [Security policy](SECURITY.md), [0.7.2 release checklist](docs/RELEASE-CHECKLIST-0.7.2.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
-| Release state | [`release/release-state.json`](release/release-state.json): 0.7.2 supported (published 2026-10-05), 0.7.1, 0.7.0 and 0.6.0 superseded, 0.5.0 withdrawn |
+| Last reviewed | 2026-12-13 (0.7.3 publication review) |
+| Review baseline | 0.7.3 signed release at `b854c5b65be78880ef90a907cd5be072bb49becf` |
+| Applies to | 0.7.3 native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
+| Companion documents | [Security policy](SECURITY.md), [0.7.3 release checklist](docs/RELEASE-CHECKLIST-0.7.3.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
+| Release state | [`release/release-state.json`](release/release-state.json): 0.7.3 supported (published 2026-12-13), 0.7.2, 0.7.1, 0.7.0 and 0.6.0 superseded, 0.5.0 withdrawn |
 
-This review covers the 0.7.2 changes to uploads, proxy transport, NixOS,
-Docker, Kubernetes, and OCI publication. It records design and source controls;
-the completed fresh audits, architecture gates, package/VM evidence, 72-hour
-soak and public OCI proof are linked in the [0.7.2 checklist](docs/RELEASE-CHECKLIST-0.7.2.md)
-and [publication receipt](release/publication-0.7.2.json).
+The [publication receipt](release/publication-0.7.3.json) records the
+signed tag, native packages, fresh audits and public container verification.
+The [0.7.2 receipt](release/publication-0.7.2.json) retains the final historical
+72-hour soak measurements.
 
 ## 0.7.3 security review
 
 The new standalone TLS acceptor uses the hybrid group when advertised,
 keeps the existing handshake timeout and separates ACME validation from
 application traffic. The WebAuthn upgrade preserves the v1 credential
-format and its algorithm allowlist. Check registration, counter updates,
-authentication and rollback with the previous package. Timestamp handling
+format and its algorithm allowlist. The package upgrade and rollback tests verified
+registration, counter updates and authentication with the previous package. Timestamp handling
 retains schema 12, UTC ordering and API representations. The 0.7.2 upload,
 proxy and OCI residual conditions still apply.
 
@@ -88,7 +87,7 @@ The supported deployment trusts the exact Debian, Ubuntu, Fedora, or Arch
 package target named in `docs/PACKAGING.md`, the Linux security primitives used
 by VaultLink, the native package database, the configured TLS endpoint, the
 audited local filesystem, and the operator-managed identities and ACLs
-described in `SECURITY.md`. The 0.7.2 deployments additionally trust
+described in `SECURITY.md`. The 0.7.3 deployments additionally trust
 the reviewed NixOS flake and host module or the OCI runtime, container engine,
 or Kubernetes node and volume administrator. Required kernel primitives include
 `openat2(2)`, `renameat2(2)`, and statx mount IDs. A derivative or different OS
@@ -180,7 +179,7 @@ flowchart LR
 ## Security invariants
 
 These properties are intended to remain true across supported deployments and
-the reviewed 0.7.2 design where applicable. A change that weakens one
+the reviewed 0.7.3 design where applicable. A change that weakens one
 requires an explicit threat-model review.
 
 | ID | Invariant | Primary enforcement and evidence |
@@ -204,7 +203,7 @@ requires an explicit threat-model review.
 | INV-17 | An upload ID cannot publish twice, cross owners, or turn an uncertain commit into an automatic resend | `src/upload_operation.rs`, `src/db/upload_operations.rs`, scoped hash-only records, request fingerprints, durable `committing` state, terminal `outcome_unknown`, and upload crash/retry tests |
 | INV-18 | Public uploads cannot create unbounded new directories or publish after Share revocation | schema-11 per-Share directory accounting, storage mutation guard, authority recheck before publication, quota and revocation tests |
 | INV-19 | Reverse-proxy application traffic cannot bypass authenticated peer transport | protected Unix socket with `SO_PEERCRED` UID allowlist or server/client mTLS with client-CA and leaf-fingerprint checks; loopback-only separate health listener and negative transport tests |
-| INV-20 | A 0.7.2 deployment cannot claim supported provenance from a development build or mismatched runtime | exact signed tag, pinned Nix flake revision or GHCR index digest, same-tag deployment files, native NixOS/Docker architecture gates, and public OCI binary rechecks |
+| INV-20 | A 0.7.3 deployment cannot claim supported provenance from a development build or mismatched runtime | exact signed tag, pinned Nix flake revision or GHCR index digest, same-tag deployment files, native NixOS/Docker architecture gates, and public OCI binary rechecks |
 | INV-21 | A second workload cannot silently share VaultLink's state/storage pair | service-owned lock domain and mount checks, NixOS mount dependency, distinct Docker volumes or mounts, Kubernetes single replica with `Recreate`, and restart/recovery smokes |
 
 ## Threat register
@@ -270,7 +269,7 @@ test evidence against which each case is reviewed.
 | TM-SC-08 | A forged, redirected, downgraded, cross-distro, wrong-architecture, malformed, or power-interrupted package update gains root execution, serves mixed code, or prevents recovery | Fixed official GitHub path, HTTPS-only redirects, stable strict SemVer, root-only `mktemp` staging, pinned root-owned Minisign key, direct package signatures, signed global checksums, exact marker/OS/package-database binding, bounded safe package inspection, exact DEB dependency preflight and fail-closed configure-only continuation, signed Arch install/remove wrappers, exact payload version, verified old-package download, offline package-manager transaction, preserved `update.conf` presence and inode, complete restore, final version parity, and a fail-closed package/runtime guard with bounded restarts before every service start | GitHub availability and retention, the release signing key, host root, CA trust, native package manager, and installed updater remain trusted. A power loss is fail-closed but may require operator recovery from retained evidence. Key rotation is manual. Reassess repository ownership, asset retention/naming, package formats, signing, updater privileges, or release hosting. |
 | TM-SC-09 | A maintainer script, unexpected package path, dependency, mode, package-manager hook, or systemd unit expands host authority | Format-specific linter, common positive allowlist, offline lifecycle smokes, no-autostart assertion, exact file inventory, signed Arch transaction wrappers, real update-unit/package-manager VM probes, exact bounded/ambient transaction capabilities with `NoNewPrivileges=true`, an inspected zero-capability `vaultlink` child, and an SELinux-enforcing Fedora guest | The root updater intentionally needs `ProtectSystem=false` and six capabilities across native package-manager execs; all usable capabilities are dropped at the candidate UID boundary, unrelated sandboxing remains enabled, transactions have 90-minute start and 30-minute stop ceilings, and signed allowlists plus parity checks are the write boundary. Native package-manager behavior and distribution policy remain trusted. Reassess every package layout, scriptlet, dependency, service unit, capability, hook, or sandbox change. |
 | TM-SC-10 | A NixOS flake or module embeds secrets in the public store, builds from an unreviewed revision, or enables the native updater outside its package boundary | Signed tag and pinned flake lock, private config/SMB credentials outside the Nix store, static service user, mount dependency and systemd sandbox, disabled package updater, native amd64/arm64 build and booted local/SMB/upgrade guests | Nixpkgs cache, substituter trust, host configuration, and root remain trusted. The first NixOS release needs exact-commit gates and a matching tagged flake; a development checkout is not supported. |
-| TM-SC-11 | A mutable OCI tag, altered child manifest, or mismatched deployment file serves a binary different from the signed release | Separate post-release publish workflow checks immutable release and exact tag/commit, consumes both architecture qualification receipts, compares public child binaries, verifies public multiarch pulls, and records an index digest; deployment guides pin that digest and same-tag Compose/manifest files | GHCR and its availability, container registry credentials, host/container runtime, and operator-selected digest remain trusted. The 0.7.1 release has no official image; 0.7.2 publication must pass its own gates. |
+| TM-SC-11 | A mutable OCI tag, altered child manifest, or mismatched deployment file serves a binary different from the signed release | Separate post-release publish workflow checks immutable release and exact tag/commit, consumes both architecture qualification receipts, compares public child binaries, verifies public multiarch pulls, and records an index digest; deployment guides pin that digest and same-tag Compose/manifest files | GHCR and its availability, container registry credentials, host/container runtime, and operator-selected digest remain trusted. The 0.7.1 release has no official image. Each later image requires independent publication checks. |
 
 ### Operations and availability
 
@@ -287,7 +286,7 @@ test evidence against which each case is reviewed.
 
 The following are explicit design decisions, not undisclosed guarantees.
 Reconfirmed for 0.7.0 on 2026-09-04; each remains subject to its stated
-condition and review trigger. The 0.7.2 candidate must retain those conditions:
+condition and review trigger. These conditions still apply to 0.7.3.
 
 | ID | Accepted risk | Required condition |
 | --- | --- | --- |
@@ -303,11 +302,11 @@ condition and review trigger. The 0.7.2 candidate must retain those conditions:
 | RA-11 | The supported source repository and release are public | Public users may read, fork, and propose changes but receive no implicit write, tag, environment-approval, signing-secret, or release authority; branch, tag, and environment protections remain mandatory |
 | RA-12 | VaultLink does not operate APT, DNF, or Pacman repositories and depends on GitHub retaining old package assets | Repository-level immutable releases protect future published assets; whole package releases are never deleted, and updates fail closed when the authenticated old package cannot be obtained |
 
-### 0.7.2 candidate residual conditions
+### Operational conditions for 0.7.3
 
-These conditions remain binding for the qualified 0.7.2 release. Its exact-commit
-gates, complete soak and public OCI proof are recorded in the publication receipt;
-qualification does not remove the operational residual conditions below.
+The [release checklist](docs/RELEASE-CHECKLIST-0.7.3.md) records the verified
+package, VM and public container results. The following conditions remain
+binding after qualification.
 
 | ID | Residual condition | Release review requirement |
 | --- | --- | --- |
@@ -360,6 +359,7 @@ immediately before publication.
 | 2026-09-26 | `e71a9bb4fd58d5fbddbda06d115ed4865d59b81a` (unreleased 0.7.2 `main`) | Schema-11/12 directory quotas and upload IDs; authenticated Unix/mTLS proxy transport; NixOS, Docker/rootless, Kubernetes, and post-release OCI provenance | Updated TB-11 through TB-13, INV-17 through INV-21, TM-FS-07/08, TM-DATA-06/07, TM-NET-03/04, TM-SC-10/11, TM-OPS-05/06 and CR-01 through CR-03 against source, deployment files, docs, and workflow definitions. Fresh audit and release gates remain open; this source review does not qualify a release. |
 | 2026-10-01 | `8354dcbe1abaf758ffb621dda6f43b8a49b991cf` (unreleased 0.7.2 pre-freeze) | Recheck source and build inputs after the mTLS load-budget and loopback timeout changes, soak admission-holder cleanup, Cargo/Debian dependency refresh, builder pins, and NixOS/Docker documentation updates | Rechecked TB-02 and TB-11 through TB-13, INV-17 through INV-21, TM-OPS-01, TM-SC-04/10/11 and CR-01 through CR-03. The 192 pending-handshake cap remains below the 256 active-connection cap; the 10-second default and loopback-only 180-second maximum bound the TCG exception. The Curl-holder regression test, preliminary PR architecture/package checks, fresh lockfile audit, and reviewed builder artifacts are recorded in `release/preparation-0.7.2.md`. No new residual risk is accepted; exact-commit gates, VM binding, 72-hour soak, and post-release public OCI proof remain required. |
 | 2026-10-05 | `eef652c9d5bb6e7f9420a5a915a01458a54dd94f` (published `v0.7.2`) | Publication evidence reconciliation | Verified all exact-commit native/package/VM/Fuzz/NixOS/Docker gates, full 72-hour soak with twelve full profiles, fresh collection and pre-publication audits, immutable 21-asset release, and both public OCI binary/runtime proofs. CR-01 through CR-03 retain their operational conditions; no new residual risk is accepted. Evidence: `release/publication-0.7.2.json`. |
+| 2026-12-13 | `b854c5b65be78880ef90a907cd5be072bb49becf` (published `v0.7.3`) | TLS, passkey and timestamp compatibility, verification of INV-20, TM-SC-11, TM-OPS-01 and CR-01 through CR-03 | All 14 commit gates, both fresh audits, package verification and both anonymous GHCR pulls passed. QUAL-006 records the accepted loss of multi-day coverage and strict full-load timing. See [the receipt](release/publication-0.7.3.json). |
 
 ## Review triggers
 
@@ -382,7 +382,7 @@ Review and update this model when any of the following changes:
   environment protection, Nix flake lock, OCI image/index digest, GHCR
   publication, runtime privilege, persistent-volume layout, or release evidence;
 - a new advisory, security incident, remotely triggerable restart, failed
-  invariant, or material load/soak result.
+  invariant, or material load-test result.
 
 Every review should record the date, relevant commit, changed assumptions,
 affected threat and invariant IDs, and the tests or operational evidence used

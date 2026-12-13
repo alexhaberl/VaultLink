@@ -4,13 +4,18 @@ The signed-tag NixOS 26.05 flake uses a separate, guided upgrade and recovery
 procedure in the [NixOS guide](NIXOS.md#guided-upgrade-and-recovery). The
 native package updater below does not manage NixOS installations.
 
-VaultLink 0.7.2 supports upgrades only between native packages for the exact
+VaultLink 0.7.3 supports upgrades only between native packages for the exact
 same distribution, release, and architecture. There is no supported adoption,
 upgrade, or migration path from the withdrawn 0.5.0 archive installation. A
 markerless or mismatched installation fails closed before package files or
 runtime state are changed.
 
-The supported 0.7.2 binary creates schema 12 and migrates supported schemas
+Upgrading from 0.7.2 preserves schema 12, configuration and existing
+passkeys. Back up the database, keyring, configuration and shared files
+as a consistent set. Verify passkey authentication and public share access
+after switching versions.
+
+The supported 0.7.3 binary creates schema 12 and migrates supported schemas
 1 through 11 forward in atomic `IMMEDIATE` transactions. Schema 11 adds
 per-directory upload counters, and schema 12 adds upload operation receipts.
 A failed step rolls back to the validated previous schema and migration history.

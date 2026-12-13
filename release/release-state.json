@@ -1,18 +1,104 @@
 {
   "schema_version": 1,
   "development_version": "0.7.3",
-  "supported_version": "0.7.2",
+  "supported_version": "0.7.3",
   "expected_package_assets": 9,
   "releases": [
     {
       "version": "0.7.3",
-      "status": "unreleased",
+      "status": "supported",
       "checklist": "docs/RELEASE-CHECKLIST-0.7.3.md",
-      "qualification": "release/qualification-0.7.3.json"
+      "qualification": "release/qualification-0.7.3.json",
+      "release_date": "2026-12-13",
+      "tag": "v0.7.3",
+      "tag_object_sha": "3e5159b3472d919855332c900808178244e92294",
+      "commit_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "release_url": "https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.3",
+      "published_at": "2026-12-13T21:03:48Z",
+      "tag_verification": {
+        "verified": true,
+        "reason": "valid",
+        "verified_at": "2026-12-13T21:00:13Z"
+      },
+      "immutable": true,
+      "asset_count": 21,
+      "publication_receipt": "release/publication-0.7.3.json",
+      "required_commit_gates": [
+        {
+          "context": "vaultlink/packages",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984223"
+        },
+        {
+          "context": "vaultlink/native-amd64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984318"
+        },
+        {
+          "context": "vaultlink/native-arm64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984318"
+        },
+        {
+          "context": "vaultlink/nixos-amd64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984181"
+        },
+        {
+          "context": "vaultlink/nixos-arm64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984181"
+        },
+        {
+          "context": "vaultlink/docker-amd64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984336"
+        },
+        {
+          "context": "vaultlink/docker-arm64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49152984336"
+        },
+        {
+          "context": "vaultlink/fuzz-600s-amd64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49153030318"
+        },
+        {
+          "context": "vaultlink/fuzz-600s-arm64",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49153030318"
+        },
+        {
+          "context": "vaultlink/package-reproducibility",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49154554139"
+        },
+        {
+          "context": "vaultlink/distro-vms",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49154551010"
+        },
+        {
+          "context": "vaultlink/release-dry-run",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49162359896"
+        },
+        {
+          "context": "vaultlink/release-candidate-preflight",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49162009081"
+        },
+        {
+          "context": "vaultlink/release-evidence-preflight",
+          "state": "success",
+          "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/49162359896"
+        }
+      ]
     },
     {
       "version": "0.7.2",
-      "status": "supported",
+      "status": "superseded",
       "checklist": "docs/RELEASE-CHECKLIST-0.7.2.md",
       "qualification": "release/qualification-0.7.2.json",
       "release_date": "2026-10-05",
@@ -105,7 +191,9 @@
           "state": "success",
           "run_url": "https://github.com/alexhaberl/VaultLink/actions/runs/37298466506"
         }
-      ]
+      ],
+      "superseded_by": "0.7.3",
+      "superseded_at": "2026-12-13"
     },
     {
       "version": "0.7.1",
