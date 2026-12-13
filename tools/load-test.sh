@@ -14,7 +14,7 @@ export LC_ALL LANG
 : "${UPLOAD_TOKEN_4:?set UPLOAD_TOKEN_4 for a fourth upload share}"
 : "${UPLOAD_TOKEN_5:?set UPLOAD_TOKEN_5 for a fifth upload share}"
 : "${UPLOAD_VERIFY_TOKEN:?set UPLOAD_VERIFY_TOKEN for the same upload directory}"
-: "${SOAK_NAMESPACE:?set SOAK_NAMESPACE from vaultlink-soak-control}"
+: "${LOAD_NAMESPACE:?set LOAD_NAMESPACE}"
 : "${VAULTLINK_CONFIG:?set VAULTLINK_CONFIG}"
 command -v curl >/dev/null
 command -v python3 >/dev/null
@@ -74,7 +74,7 @@ validate_distinct_token_set "upload token set" \
     "$UPLOAD_TOKEN" "$UPLOAD_TOKEN_2" "$UPLOAD_TOKEN_3" \
     "$UPLOAD_TOKEN_4" "$UPLOAD_TOKEN_5"
 
-# Only reviewed profiles are accepted; release/soak callers explicitly pin full.
+# Only reviewed profiles are accepted; full-system callers explicitly pin full.
 load_profile=${LOAD_PROFILE:-full}
 case "$load_profile" in
     full)
@@ -143,10 +143,10 @@ validate_timeout LOAD_ADMISSION_PROBE_MAX_TIME_SECONDS "$admission_probe_max_tim
     exit 64
 }
 
-case "$SOAK_NAMESPACE" in
-    *[!A-Za-z0-9._-]*|'') echo "SOAK_NAMESPACE contains unsafe characters" >&2; exit 64 ;;
+case "$LOAD_NAMESPACE" in
+    *[!A-Za-z0-9._-]*|'') echo "LOAD_NAMESPACE contains unsafe characters" >&2; exit 64 ;;
 esac
-[ "${#SOAK_NAMESPACE}" -le 128 ] || { echo "SOAK_NAMESPACE is too long" >&2; exit 64; }
+[ "${#LOAD_NAMESPACE}" -le 128 ] || { echo "LOAD_NAMESPACE is too long" >&2; exit 64; }
 case "$VAULTLINK_BASE_URL" in
     https://127.0.0.1:[0-9]*) ;;
     *) echo "VAULTLINK_BASE_URL must be the direct local mTLS listener" >&2; exit 64 ;;
@@ -177,13 +177,13 @@ toml_value() {
 }
 
 [ "$(toml_value server mode)" = '"reverse_proxy"' ] \
-    || { echo "soak requires reverse_proxy mode on the local listener" >&2; exit 77; }
+    || { echo "load test requires reverse_proxy mode on the local listener" >&2; exit 77; }
 [ "$(toml_value reverse_proxy enabled)" = true ] \
-    || { echo "soak requires reverse_proxy.enabled=true" >&2; exit 77; }
+    || { echo "load test requires reverse_proxy.enabled=true" >&2; exit 77; }
 [ "$(toml_value reverse_proxy trust_x_forwarded_headers)" = true ] \
-    || { echo "soak requires trusted forwarded client identities" >&2; exit 77; }
+    || { echo "load test requires trusted forwarded client identities" >&2; exit 77; }
 [ "$(toml_value reverse_proxy.transport kind)" = '"mtls"' ] \
-    || { echo "soak requires authenticated mTLS proxy transport" >&2; exit 77; }
+    || { echo "load test requires authenticated mTLS proxy transport" >&2; exit 77; }
 
 supervision_mode=systemd
 pid=
@@ -300,7 +300,7 @@ if [ "$supervision_mode" = direct_pid ]; then
     fi
 fi
 
-soak_curl() {
+load_curl() {
     identity=$1
     shift
     curl --interface 127.0.0.1 --header "X-Forwarded-For: $identity" "$@"
@@ -317,7 +317,7 @@ profile_curl() {
     diagnostic_format=$5
     shift 5
     diagnostic_exit=0
-    diagnostic_output=$(soak_curl "$diagnostic_identity" "$@" --silent \
+    diagnostic_output=$(load_curl "$diagnostic_identity" "$@" --silent \
         --write-out "$diagnostic_format|%{http_code},%{time_total},%{time_connect},%{time_pretransfer},%{time_starttransfer},%{size_download},%{size_upload},%{local_port},%{remote_port}" \
         2>/dev/null) || diagnostic_exit=$?
     diagnostic_metrics=${diagnostic_output#*|}
@@ -502,11 +502,11 @@ verify_forwarded_admission_identity() {
             return 1
         }
     done
-    same_status=$(soak_curl "$identity" --silent --show-error \
+    same_status=$(load_curl "$identity" --silent --show-error \
         --max-time "$admission_probe_max_time" \
         --range 0-0 --output /dev/null --write-out '%{http_code}' \
         "$VAULTLINK_BASE_URL/v/$DOWNLOAD_TOKEN/download")
-    distinct_status=$(soak_curl 198.18.255.2 --silent --show-error \
+    distinct_status=$(load_curl 198.18.255.2 --silent --show-error \
         --max-time "$admission_probe_max_time" \
         --range 0-0 --output /dev/null --write-out '%{http_code}' \
         "$VAULTLINK_BASE_URL/v/$DOWNLOAD_TOKEN/download")
@@ -540,7 +540,7 @@ rss_before=$(awk '/VmRSS:/ { print $2 * 1024 }' "/proc/$pid/status")
 load_snapshot() {
     destination=$1
     if [ -z "$pid" ] || ! [ "$pid" -gt 0 ] 2>/dev/null; then
-        echo "soak load evidence requires an active VaultLink PID" >&2
+        echo "package load evidence requires an active VaultLink PID" >&2
         return 1
     fi
     current_pid=$(load_current_pid)
@@ -563,7 +563,7 @@ load_snapshot() {
     curl --fail --silent --show-error \
         "${VAULTLINK_HEALTH_URL:-http://127.0.0.1:8082/api/v2/health/ready}" \
         -o "$health_body"
-    expected_health="{\"ok\":true,\"version\":\"${SOAK_EXPECTED_VERSION:-0.7.2}\"}"
+    expected_health="{\"ok\":true,\"version\":\"${LOAD_EXPECTED_VERSION:?set the expected package version}\"}"
     [ "$(cat "$health_body")" = "$expected_health" ] || return 1
     health_sha256=$(sha256sum "$health_body" | awk '{print $1}')
     integrity=$(sqlite3 "file:${VAULTLINK_DATABASE:-/var/lib/vaultlink/data.sqlite}?mode=ro" \
@@ -763,7 +763,7 @@ upload_profile() {
             esac
             wait_for_profile_go
             headers="$work/upload-$upload.headers"
-            filename="load-$SOAK_NAMESPACE-$run_id-$upload.bin"
+            filename="load-$LOAD_NAMESPACE-$run_id-$upload.bin"
             registration_status=$(profile_curl "$identity" registration "$upload" 1 '%{http_code}' \
                 --connect-timeout "$connect_timeout" \
                 --max-time "$transfer_max_time" \
@@ -1016,7 +1016,7 @@ if [ -n "${LOAD_TEST_EVIDENCE_DIR:-}" ]; then
     install -m 0640 "$work/rss-samples.csv" "$LOAD_TEST_EVIDENCE_DIR/rss-samples.csv"
     printf '%s\n' \
         "run_id=$run_id" \
-        "namespace=$SOAK_NAMESPACE" \
+        "namespace=$LOAD_NAMESPACE" \
         "supervision_mode=$supervision_mode" \
         "load_profile=$load_profile" \
         'identity_mode=trusted_proxy_xff' \

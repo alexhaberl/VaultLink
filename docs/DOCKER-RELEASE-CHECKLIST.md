@@ -1,7 +1,6 @@
-# First Docker runtime release checklist
+# Docker runtime release checklist
 
-Apply this to the first release that claims Linux Docker Engine support. The
-published 0.7.1 release and its 21 assets remain unchanged.
+Apply this checklist to each release with Linux Docker Engine support.
 
 1. Finalize `Dockerfile.runtime`, the pinned Debian builder and runtime image
    digests, pinned Dockerfile frontend and BuildKit, Rust toolchain,
@@ -26,9 +25,9 @@ published 0.7.1 release and its 21 assets remain unchanged.
    Compose file. The production rootless deployment must pass item 6 on real
    Linux hosts before it is advertised.
 3. Require both Docker gates in release dry-run, candidate and evidence
-   preflights, soak-start, tag checks, supply-chain policy and release-state
+   preflights, tag checks, supply-chain policy and release-state
    validation. Run the existing native package, fuzz, reproducibility,
-   distro-VM, NixOS and 72-hour soak gates on the exact frozen commit.
+   distro-VM and NixOS gates on the exact frozen commit.
 4. Sign and publish the native immutable release with its existing 21 assets.
    The `docker-publish.yml` workflow must then verify the successful tag
    workflow, the GitHub-verified annotated tag, the immutable published

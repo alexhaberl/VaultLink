@@ -5,7 +5,7 @@ Only the load generator changes: each exchange uses a fresh HTTP connection.
 Each client has its own process and libcurl easy handle, retained for 20 requests.
 Independent interpreters keep Python callbacks from serializing unrelated I/O.
 See https://curl.se/libcurl/c/threadsafe.html . No third-party Python module or
-build step is needed on the immutable guest or the soak host.
+build step is needed on the immutable guest.
 """
 
 import ctypes as C

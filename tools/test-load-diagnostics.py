@@ -68,7 +68,7 @@ tls.wrap_server(server)
 thread = threading.Thread(target=server.serve_forever, daemon=True)
 thread.start()
 base = f"https://127.0.0.1:{server.server_port}"
-functions = "\n".join(function(name) for name in ("curl", "soak_curl", "profile_curl", "persist_load_evidence"))
+functions = "\n".join(function(name) for name in ("curl", "load_curl", "profile_curl", "persist_load_evidence"))
 
 try:
     with tempfile.TemporaryDirectory(prefix="vaultlink-load-diagnostics-") as temporary:

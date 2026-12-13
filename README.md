@@ -4,7 +4,7 @@ VaultLink shares files from an existing Linux storage mount through download and
 upload links. Manage files in the web interface and let recipients open their
 links in a browser. Storage can be local or an existing SMB share.
 
-Status: The currently supported release is `v0.7.2`.
+Status: `0.7.3` is unreleased development. The currently supported release is `v0.7.2`.
 See the [changelog](CHANGELOG.md) and [release status](release/release-state.json).
 Published on **2026-10-05** after package and VM qualification and the full
 72-hour soak. Versions 0.7.1, 0.7.0 and 0.6.0 are superseded and unsupported.
@@ -129,7 +129,7 @@ cargo run -- init-admin --config config/development.toml --username admin
 make run
 ```
 
-`make sample-data` creates `dev/mount` and `dev/data`. With Docker available, `make docker-smoke` builds the digest-pinned Debian-13/Rust image and runs setup, API, load-fixture, soak-evidence, upgrade, and rollback tests without external container networking. Individual Docker targets remain available. The [container setup entrypoint](docs/CONTAINER-SETUP.md) exposes a temporary bootstrap proxy and then serves production mTLS directly. `make policy-check` validates project supply-chain rules.
+`make sample-data` creates `dev/mount` and `dev/data`. With Docker available, `make docker-smoke` builds the digest-pinned Debian-13/Rust image and runs setup, API, load-fixture, upgrade, and rollback tests without external container networking. Individual Docker targets remain available. The [container setup entrypoint](docs/CONTAINER-SETUP.md) exposes a temporary bootstrap proxy and then serves production mTLS directly. `make policy-check` validates project supply-chain rules.
 
 ## Documentation
 

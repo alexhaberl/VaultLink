@@ -186,27 +186,29 @@ class AuditTests(unittest.TestCase):
                 else:
                     self.assertFalse(calls.exists())
 
-    def test_soak_start_is_blocked_on_audit_errors(self):
-        start = job((ROOT / ".github/workflows/soak-start.yml").read_text(encoding="utf-8"), "start")
-        step = workflow_step(start, "Fresh security audit before starting the soak")
+    def test_evidence_is_blocked_on_audit_errors(self):
+        start = job((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"), "assemble")
+        step = workflow_step(start, "Fresh security audit for evidence preflight")
         command = re.search(r"^        run: (.+)$", step, re.MULTILINE).group(1)
         self.env["AUDIT_COMMIT"] = self.commit
         for mode in ("vulnerability", "network", "success"):
             with self.subTest(mode=mode):
                 self.env["AUDIT_TEST_MODE"] = mode
                 self.env["RUNNER_TEMP"] = (self.root / mode).as_posix()
-                result = self.shell(f'set -eu\n{command}\ngh test-start-monitor')
+                result = self.shell(f'set -eu\n{command}\ngh test-evidence')
                 self.assertEqual(result.returncode == 0, mode == "success", result.stdout + result.stderr)
                 self.assertEqual((self.root / "gh-calls").exists(), mode == "success")
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_start_and_publication_gates_have_no_failure_bypass(self):
-        start = job((ROOT / ".github/workflows/soak-start.yml").read_text(encoding="utf-8"), "start")
-        audit = workflow_step(start, "Fresh security audit before starting the soak")
+    def test_evidence_and_publication_gates_have_no_failure_bypass(self):
+        start = job((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"), "assemble")
+        audit = workflow_step(start, "Fresh security audit for evidence preflight")
         self.assertNotIn("continue-on-error", audit)
-        self.assertNotIn("if:", audit)
-        self.assertLess(start.index("Fresh security audit"), start.index("Start host-side systemd monitor"))
+        self.assertIn("if: needs.prepare.outputs.release_stage == 'evidence'", audit)
+        self.assertIn("AUDIT_COMMIT: ${{ needs.prepare.outputs.candidate_commit }}", audit)
+        self.assertIn('cmp dist/SHA256SUMS "$prior/SHA256SUMS"', start)
+        self.assertLess(start.index("Fresh security audit"), start.index("Verify release qualification"))
         publish = job((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"), "publish")
         transition = workflow_step(publish, "Create draft, verify remote assets, then publish")
         self.assertIn("environment: release-signing", publish)
@@ -215,20 +217,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertLess(transition.index("cmp local-assets.sha256"), transition.index("sh tools/audit-release-candidate.sh"))
         self.assertLess(transition.index("sh tools/audit-release-candidate.sh"), transition.index('gh release edit "$GITHUB_REF_NAME" --draft=false'))
 
-    def test_daily_audit_binds_host_candidate_and_keeps_soak_status_separate(self):
-        collector = (ROOT / ".github/workflows/soak-collect.yml").read_text(encoding="utf-8")
-        collect = job(collector, "collect")
-        daily = job(collector, "security_audit")
-        self.assertIn("commit_sha: ${{ steps.collect.outputs.commit_sha }}", collect)
-        self.assertNotIn("security-audit'", collect)
-        self.assertIn("- cron: '29 3 * * *'", collector)
-        self.assertIn("github.event.schedule == '29 3 * * *'", daily)
-        self.assertIn("github.event_name == 'workflow_dispatch'", daily)
-        self.assertIn("commit_sha: ${{ needs.collect.outputs.commit_sha }}", daily)
-        self.assertIn("uses: ./.github/workflows/security-audit.yml", daily)
+    def test_daily_audit_is_independent_of_retired_bridge(self):
+        for workflow in ("soak-start.yml", "soak-collect.yml"):
+            self.assertFalse((ROOT / ".github/workflows" / workflow).exists())
+        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertNotIn("soak", release.lower())
         security = (ROOT / ".github/workflows/security-audit.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "43 3 * * *"', security)
-        self.assertIn("${{ inputs.commit_sha || github.sha }}", security)
+        self.assertIn("${{ github.sha }}", security)
         self.assertIn("vaultlink/security-audit", security)
         self.assertNotIn("vaultlink/72h-soak", security)
         self.assertIn('git fetch --no-tags --depth=1 origin "$AUDIT_COMMIT"', security)

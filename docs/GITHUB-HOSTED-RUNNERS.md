@@ -11,11 +11,8 @@ two Ubuntu hosts. No workflow targets a persistent self-hosted runner. Every
 native job verifies `uname -m` and, where Rust is used, the compiler host triple
 before accepting evidence.
 
-The real Debian 13 amd64 staging host and 72-hour soak are not Actions runners.
-The manual start and collector workflows use an environment-protected,
-host-key-pinned SSH connection to the forced-command bridge described in
-[`SOAK-RUNNER.md`](SOAK-RUNNER.md). The host stores no Actions token and never
-executes arbitrary workflow shell.
+From 0.7.3 all required tests run on GitHub. See the
+[historical staging policy](SOAK-RUNNER.md) for previous releases.
 
 ## Target execution model
 
@@ -31,7 +28,6 @@ or inconsistent.
 | Reproducibility | two empty build roots using the same target builder | immutable build inputs only | authoritative |
 | Full-system test | target guest booted by QEMU on matching native CPU | isolated host package channel; no free guest Internet | authoritative for full-system functionality, security, integrity, SELinux, upgrade, and rollback; p95 is diagnostic |
 | Local Docker | all x86_64 distro builders/containers | isolated runtime | development evidence only |
-| 72-hour soak and full load | dedicated Debian 13 amd64 VM, 8 vCPUs / 16 GiB RAM | controlled public application path plus collector bridge | final Debian reference evidence, including twelve full 100/40/10 profiles with strict p95 `<2 s` |
 
 QEMU never compiles a release binary. The commit-bound `distro-vms` workflow
 forces TCG for every one of the nine matrix targets and does not expose
@@ -181,7 +177,7 @@ Every one of the nine targets performs:
   client connect deadline. P-256 alone did not prevent the default 10-second
   handshake timeout during the 150-client burst under TCG, and two full
   qualification attempts also exceeded 60 seconds on multiple ARM guests.
-  Native package smoke and the dedicated 72-hour soak retain RSA mTLS and the
+  Native package tests retain RSA mTLS and the
   10-second default. The guest retains the exact client and
   request counts, statuses, hashes, and integrity assertions.
   Forced-TCG transfers have a bounded 60-minute request deadline without changing any
@@ -199,12 +195,9 @@ Native arm64 jobs are the only authoritative arm64 evidence. Architecture-
 independent security, policy, aggregation, signing, and publication work stays
 on `ubuntu-24.04`. The managed `ubuntu-24.04-arm` runner therefore supplies the
 arm64 package smoke evidence; private ARM hardware is not required for that
-check. Full-load performance qualification now belongs to the existing
-Debian 13 amd64 soak VM (8 vCPUs, 16 GiB RAM), not to standard hosted runners.
-The `vaultlink/72h-soak` gate requires at least twelve strict 100/40/10 runs
-and revalidates their evidence at release time. The smaller CI profile is
-never accepted in its place; this full-load result makes no arm64 performance
-claim.
+check. The 100/40/10 QEMU tests enforce functionality, memory and
+integrity on all nine targets. No strict full-load latency or multi-day
+stability claim is made for either architecture.
 Fuzz parallelism remains bounded by the runner resources.
 
 Three aggregate, commit-bound checks are published:
@@ -213,7 +206,7 @@ Three aggregate, commit-bound checks are published:
 - `vaultlink/package-reproducibility`
 - `vaultlink/distro-vms`
 
-Candidate, soak-start, and tag workflows require all three in addition to the
+Candidate, evidence, and tag workflows require all three in addition to the
 existing CI, fuzz, security, and release checks. No missing or skipped matrix
 row is treated as success.
 
@@ -232,8 +225,7 @@ The range and upload/readback clients, simultaneous start barrier, byte counts,
 hashes, service CPU/RSS limits and application timeouts
 are unchanged. A 503 retry pauses only its own client; the existing three-retry
 budget, exact `Retry-After: 1` and 1.1-second response limit remain enforced.
-Transport errors are never retried. The helper is part of the approved soak
-orchestration hash and must be installed beside `load-test.sh`.
+Transport errors are never retried. The helper must be installed beside `load-test.sh`.
 
 The persistent database keeps its four runtime slots. Three serve general work;
 the fourth prioritizes serialized transfer quota/lease writes. General work can
@@ -360,7 +352,7 @@ draft containing exactly the 21 assets defined in
 [`PACKAGING.md`](PACKAGING.md). It downloads the draft from GitHub, repeats all
 hash/signature/package/key/count checks, and only then publishes it.
 
-The signing secret is not exposed to package, container, QEMU, load, soak, or
+The signing secret is not exposed to package, container, QEMU, load, or
 pull-request jobs. Starting with 0.6.0, published package assets are immutable
 operational rollback inputs and must not be deleted.
 

@@ -8,7 +8,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     previous = {
-      url = "github:alexhaberl/VaultLink/efdbea07d0e77f9bd89cbde7fd1a706055739e36";
+      url = "github:alexhaberl/VaultLink/eef652c9d5bb6e7f9420a5a915a01458a54dd94f";
       flake = false;
     };
   };
@@ -39,7 +39,7 @@
           vaultlink = self.packages.${system}.vaultlink;
           oldPackage = pkgs.callPackage ./nix/package.nix {
             source = previous;
-            packageVersion = "0.7.1";
+            packageVersion = "0.7.2";
             cargoLockFile = "${previous}/Cargo.lock";
           };
           mkTest = name: import (./nix/tests + "/${name}.nix") {

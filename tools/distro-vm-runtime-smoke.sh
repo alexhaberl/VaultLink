@@ -6,8 +6,8 @@ export LC_ALL LANG
 umask 077
 
 [ "$(id -u)" -eq 0 ] || exit 77
-[ "$#" -eq 3 ] || {
-    echo "usage: $0 TARGET_ID EVIDENCE_DIRECTORY ACCELERATION" >&2
+[ "$#" -eq 4 ] || {
+    echo "usage: $0 TARGET_ID EVIDENCE_DIRECTORY ACCELERATION VERSION" >&2
     exit 64
 }
 target_id=$1
@@ -258,7 +258,7 @@ certificate_dir=/etc/vaultlink/proxy-smoke-certs
 install -d -o root -g vaultlink -m 0750 "$certificate_dir"
 # Forced TCG authenticates all 150 clients with ephemeral P-256 certificates.
 # Its isolated loopback listener receives a bounded handshake allowance below;
-# native package smoke and the soak retain RSA and the 10-second default.
+# native package tests retain RSA and the 10-second default.
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 \
     -out "$certificate_dir/ca.key" >/dev/null 2>&1
 openssl req -x509 -new -key "$certificate_dir/ca.key" -days 2 \
@@ -553,7 +553,8 @@ UPLOAD_TOKEN_3=$upload_token_3 \
 UPLOAD_TOKEN_4=$upload_token_4 \
 UPLOAD_TOKEN_5=$upload_token_5 \
 UPLOAD_VERIFY_TOKEN=$verify_token \
-SOAK_NAMESPACE="package-$target_id" \
+LOAD_EXPECTED_VERSION="$4" \
+LOAD_NAMESPACE="package-$target_id" \
 LOAD_RUN_ID=full-system \
 VAULTLINK_CONFIG=/etc/vaultlink/config.toml \
 LOAD_TEST_EVIDENCE_DIR="$evidence/load" \

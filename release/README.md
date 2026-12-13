@@ -11,6 +11,20 @@ signed native packages and paired state backups for authenticated rollback.
 `development_version` identifies the checkout; `supported_version` changes only
 after verification of the newly published immutable release.
 
+## Release gates from 0.7.3
+
+The [0.7.3 checklist](../docs/RELEASE-CHECKLIST-0.7.3.md) defines the first
+release after [soak retirement](../docs/SOAK-RUNNER.md). A new candidate
+must pass all fourteen hosted commit gates. Validate native, package,
+NixOS, Docker and full fuzz runs for the exact main tip. Bind reproducibility
+and distro VMs to that package run. Run dry-run, candidate and evidence
+preflights in order. Evidence checks the candidate's unsigned checksums and
+freshly audits its committed lockfile. The tag compares both preflight sets
+and repeats the audit after remote draft verification. Keep main frozen
+through verification of the public OCI image.
+
+## Historical records
+
 The [0.7.2 checklist](../docs/RELEASE-CHECKLIST-0.7.2.md) records completed
 qualification and publication. Its [source ledger](qualification-0.7.2.json)
 and [finding inventory](qualification-findings-0.7.2.json) retain the frozen
@@ -55,13 +69,12 @@ unsupported source material.
 Version 0.7.2's NixOS 26.05 support is distributed through the signed tag
 and committed `flake.lock`; it does not alter the nine-package, 21-asset
 contract. Both `vaultlink/nixos-amd64` and `vaultlink/nixos-arm64` must be
-successful for the exact frozen commit in release preflights and before the
-72-hour soak starts. Historical 0.7.1 evidence remains unchanged. See
+successful for the exact frozen commit in release preflights. Historical 0.7.1 evidence remains unchanged. See
 [the NixOS deployment guide](../docs/NIXOS.md).
 Version 0.7.2 also publishes a multiarch OCI runtime image to GHCR
 after the immutable signed native release succeeds. Its exact frozen commit
 must first pass `vaultlink/docker-amd64` and `vaultlink/docker-arm64` in the
-same preflights and before the soak. Its BuildKit image and Syft SBOM scanner
+same preflights. Its BuildKit image and Syft SBOM scanner
 are pinned by digest. The image adds no GitHub release asset.
 Keep the exact release commit at the tip of `main` until the follow-on GHCR
 publication and unauthenticated amd64/arm64 pull checks succeed.
@@ -72,7 +85,7 @@ native amd64 and arm64; a green container-UID check alone is insufficient.
 The status contexts are only selectors. `tools/release-evidence.py docker`
 downloads digest-checked, attempt-bound qualification receipts for both
 architectures from the same successful run and verifies their commit, workflow,
-event, repository, version and binary SHA-256. Both release and soak preflights
+event, repository, version and binary SHA-256. Release preflights
 use that verifier. After a partial workflow retry, an architecture's receipt
 must match its latest effective native job's execution window and successful
 test/upload steps. The receipt retains its actual producer attempt, which may
@@ -121,7 +134,7 @@ reviewer would deadlock publication. The workflow independently requires:
 - a public repository;
 - a signed annotated tag whose strict version matches Cargo and all packages;
 - the tag commit to equal current `origin/main`;
-- all commit-bound CI, Fuzz, package, reproducibility, VM, load, and soak
+- all commit-bound CI, Fuzz, package, reproducibility, VM, load, and audit
   evidence; and
 - signing secrets, the read-only release-policy token, and job-scoped
   `contents: write` only in the final protected job.
@@ -191,7 +204,7 @@ Hub before updating the four Dockerfile directives and the policy's reviewed
 frontend reference atomically. Never substitute a platform-specific child
 manifest digest. A real frontend digest change requires fresh builder,
 QEMU-runner, and all nine guest-image candidates and invalidates any active
-release freeze or soak just like another build dependency change.
+release freeze just like another build dependency change.
 
 1. merge reviewed recipe/manifest changes with image fields still
    `UNPROVISIONED`;
@@ -317,16 +330,16 @@ package-manager operations, upgrade, backup, migration, rollback, and SELinux;
 its numeric p95 and `<2 s` comparison are diagnostic. The commit-bound
 nine-target workflow forces and records TCG for every target without a second
 matrix. Its isolated loopback mTLS fixture allows a bounded 180-second TLS
-handshake; native package tests and the dedicated soak retain the 10-second
+handshake; native package tests retain the 10-second
 default. Guest-image refreshes may use KVM on amd64 only after a bounded QMP
 probe reports it present and enabled; otherwise they select TCG.
 
-The dedicated Debian 13 amd64 72-hour soak remains a strict p95 `<2 s` gate
-against the binary extracted from the exact final DEB.
+The native 50/20/5 gate enforces strict latency. Full-load QEMU p95 is
+diagnostic. No multi-day longevity measurement is claimed from 0.7.3.
 
 The aggregate checks `vaultlink/packages`,
 `vaultlink/package-reproducibility`, and `vaultlink/distro-vms` account for
-all nine manifest targets. Candidate, soak-start, and tag workflows reject a
+all nine manifest targets. Candidate, evidence, and tag workflows reject a
 missing, skipped, stale, or wrong-commit aggregate.
 
 ## Asset assembly and publication

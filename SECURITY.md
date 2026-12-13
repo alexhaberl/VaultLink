@@ -7,7 +7,7 @@ operational requirements, advisory exceptions, and vulnerability reporting.
 
 ## Supported versions
 
-Release line: The currently supported release is `0.7.2`.
+Release line: `0.7.3` is unreleased development. The currently supported release is `0.7.2`.
 Its supported deployment targets are:
 
 - Native packages for Debian 13 and Ubuntu 24.04/26.04 LTS on amd64/arm64,
@@ -58,7 +58,7 @@ Retain historical signed packages for authenticated rollback; never replace
 - GitHub Actions are pinned to full commit SHAs, while build containers and external Dockerfile frontends are pinned to SHA-256 multiarch manifest digests. Human-readable versions remain beside the pins and dependency updates are reviewed.
 - Rust toolchains and CI-installed Cargo tools use exact versions. `tools/check-supply-chain-policy.sh` rejects mutable workflow and Dockerfile-frontend references, frontend overrides, remote `curl | sh`, and missing Docker build-context exclusions.
 - Push and pull-request CI audits the shared workspace `Cargo.lock`, compiles every fuzz target, replays curated inputs and runs a 30-second campaign per target, and runs setup, API, package, signed-update, upgrade, and rollback Docker smokes without external runtime networking. Weekly/manual native fuzz campaigns reuse validated main-branch corpora and retain logs, minimized inputs, and crash evidence; separate source-coverage reports describe the exercised production paths.
-- Fresh RustSec audits gate soak start and final release publication; daily audits check `main` and the frozen candidate reported by the soak host. Findings and audit failures block those transitions without discarding soak evidence. The [soak protocol](docs/SOAK-RUNNER.md#start-collection-and-release-binding) documents candidate freeze, independent security status, and audit retries.
+- Native CI and daily audits check dependencies. From 0.7.3, the evidence preflight and final publication each audit the committed lockfile against newly fetched RustSec data. Findings, warnings and audit errors block release. After a dependency fix, repeat qualification for the new commit. See the [release checklist](docs/RELEASE-CHECKLIST-0.7.3.md).
 - Native CI runs checksum-pinned Gitleaks 8.30.1 over the complete fetched Git history with redacted output, recursive decoding, and archive inspection. `.gitleaksignore` contains only two commit-bound findings for the public RFC 6238 Appendix B TOTP test vector.
 - Local `.env`, root `config.toml`, and SQLite files are excluded from the Docker context; the smoke image copies only build inputs and deploy tests explicitly.
 - Release builds forbid Rust `unsafe` code outside test configurations. `make login-timing-check` runs the ignored known-user/unknown-user login timing diagnostic on an otherwise idle release host and reports median and p95 values; it deliberately has no noisy CI timing threshold, so authentication timing changes require reproduced measurements and review.

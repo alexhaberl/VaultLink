@@ -47,7 +47,7 @@ parallelism is separate from runtime parallelism: the workflows use two Cargo
 build jobs and two or four fuzz workers according to runner capacity. The native
 statuses remain bound to the exact tested commit. The existing
 `vaultlink/fuzz-600s-amd64` and `vaultlink/fuzz-600s-arm64` contexts remain compatible
-with release/soak consumers: the 900-second campaigns exceed their historical
+with release consumers: the 900-second campaigns exceed their historical
 600-second minimum. Their descriptions and evidence report the actual 900 seconds.
 
 During validation on 2026-09-05, the original ThinLTO smoke build took 39 minutes

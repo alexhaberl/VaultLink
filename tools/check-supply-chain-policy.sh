@@ -289,19 +289,16 @@ if ! grep -F -x -q 'release_version=$development_version' tools/check-version-co
     || ! grep -F -q 'tools/check-release-state.py --phase' tools/check-version-consistency.sh \
     || ! grep -F -q -- '--expected-binary-sha256' tools/check-version-consistency.sh \
     || ! grep -F -q 'tools/release-evidence.py performance' .github/workflows/release.yml \
-    || ! grep -F -q 'tools/release-evidence.py performance' .github/workflows/soak-start.yml \
     || ! grep -F -q 'verify_receipt' tools/check-release-state.py; then
     report "release phases must verify immutable evidence against the actual source and package binary"
 fi
 if ! grep -F -q 'tools/check-version-consistency.sh --binary target/release/vaultlink' \
         .github/workflows/packages.yml \
     || ! grep -F -q 'tools/check-version-consistency.sh --release-candidate' \
-        .github/workflows/soak-start.yml \
-    || ! grep -F -q 'tools/check-version-consistency.sh --release-candidate' \
         .github/workflows/release.yml \
     || ! grep -F -q -- '--release-tag "$GITHUB_REF_NAME"' \
         .github/workflows/release.yml; then
-    report "package, soak, candidate, and tag workflows must consume release-state and qualification through the version gate"
+    report "package, candidate, and tag workflows must consume release-state and qualification through the version gate"
 fi
 if ! awk '
     $0 == "[profile.release]" { release_profile = 1; profiles++; next }
@@ -477,8 +474,8 @@ if ! python3 tools/check-package-target-lock-policy.py; then
     report "package target bootstrap lock truth table failed"
 fi
 if [ "$(python3 tools/package-targets.py ids --allow-unprovisioned 2>/dev/null | wc -l)" -ne 9 ] \
-    || [ "$(python3 tools/package-targets.py assets 0.7.2 --allow-unprovisioned 2>/dev/null | wc -l)" -ne 9 ]; then
-    report "the package manifest must render exactly nine target IDs and nine unique 0.7.2 assets"
+    || [ "$(python3 tools/package-targets.py assets 0.7.3 --allow-unprovisioned 2>/dev/null | wc -l)" -ne 9 ]; then
+    report "the package manifest must render exactly nine target IDs and nine unique 0.7.3 assets"
 fi
 if ! grep -F -q '"builder_image": "UNPROVISIONED"' "$target_manifest" \
     && ! grep -F -q '"vm_image": "UNPROVISIONED"' "$target_manifest"; then
@@ -733,8 +730,6 @@ if ! grep -F -q 'install -m 0755 deploy/vaultlink-update.sh /usr/sbin/vaultlink-
 fi
 for smoke_contract in \
     "docker run --rm --network none --user root \$(DOCKER_SMOKE_IMAGE) sh deploy/docker/load-fixture-smoke.sh" \
-    "docker run --rm --network none \$(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-evidence-smoke.sh" \
-    "docker run --rm --network none --user root \$(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-remote-smoke.sh" \
     "docker run --rm --network none --user root \$(DOCKER_SMOKE_IMAGE) sh deploy/docker/update-safety-test.sh"; do
     grep -F -q "$smoke_contract" Makefile \
         || report "make docker-smoke is missing required offline gate: $smoke_contract"
@@ -830,7 +825,7 @@ fi
 credential_user="username: ${literal_dollar}{{ github.actor }}"
 credential_password="password: ${literal_dollar}{{ secrets.GITHUB_TOKEN }}"
 for workflow in .github/workflows/packages.yml .github/workflows/reproducibility.yml \
-    .github/workflows/release.yml .github/workflows/soak-start.yml; do
+    .github/workflows/release.yml; do
     if ! grep -F -q "$credential_user" "$workflow" \
         || ! grep -F -q "$credential_password" "$workflow" \
         || ! grep -E -q '^[[:space:]]+packages:[[:space:]]+read$' "$workflow"; then
@@ -844,11 +839,9 @@ dry_run_job=$(awk '
 ' .github/workflows/release.yml)
 if ! printf '%s\n' "$dry_run_job" | grep -F -q 'image: ${{ needs.prepare.outputs.signing_image }}' \
     || ! printf '%s\n' "$dry_run_job" | grep -F -q 'sh tools/verify-package-builder.sh debian13-amd64' \
-    || ! grep -F -q 'image: ${{ vars.VAULTLINK_PACKAGE_SIGNING_IMAGE }}' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'test "$SOAK_TOOL_IMAGE" =' .github/workflows/soak-start.yml \
-    || [ "$(grep -F -c "$safe_directory_reference" .github/workflows/soak-start.yml || true)" -ne 1 ] \
-    || ! grep -F -q 'sh tools/verify-package-builder.sh debian13-amd64' .github/workflows/soak-start.yml; then
-    report "release verification and soak start must use the pinned complete package-tool image and trust only the checked-out workspace"
+    || ! grep -F -q 'cmp dist/SHA256SUMS "$prior/SHA256SUMS"' .github/workflows/release.yml \
+    || ! grep -F -q 'sha256sum --strict -c SHA256SUMS' .github/workflows/release.yml; then
+    report "release verification must use the pinned builder and match the successful unsigned preflights"
 fi
 for workflow in .github/workflows/packages.yml .github/workflows/reproducibility.yml; do
     if ! grep -F -q 'image: ${{ matrix.builder_image }}' "$workflow" \
@@ -1118,52 +1111,19 @@ if ! python3 tools/check-fuzz-policy.py; then
     report "fuzz target inventory, corpora, or workflow execution policy failed"
 fi
 
-for workflow in .github/workflows/soak-start.yml .github/workflows/soak-collect.yml; do
-    if ! grep -F -q 'runs-on: ubuntu-24.04' "$workflow" \
-        || ! grep -F -q 'tools/configure-soak-ssh.sh' "$workflow"; then
-        report "$workflow must use protected GitHub-hosted orchestration with pinned SSH transport"
-    fi
-    if grep -F -q 'pull_request:' "$workflow"; then
-        report "$workflow must never accept pull-request execution"
-    fi
-done
-if ! grep -F -q 'environment: release-soak' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'environment: release-soak-collector' .github/workflows/soak-collect.yml \
-    || ! grep -F -q "cron: '17 * * * *'" .github/workflows/soak-collect.yml \
-    || ! grep -F -q 'workflow_dispatch:' .github/workflows/soak-collect.yml; then
-    report "soak start must require approval while the branch-restricted collector runs hourly and on demand"
-fi
-if ! grep -F -q 'vaultlink/72h-soak' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'vaultlink/72h-soak' .github/workflows/soak-collect.yml \
-    || ! grep -F -q 'vaultlink/72h-soak' .github/workflows/release.yml \
-    || ! grep -F -q 'tools/check-soak-evidence.sh' .github/workflows/release.yml; then
-    report "start, collector, and tag release must share the exact-commit soak evidence contract"
-fi
-if grep -F -q 'git fetch' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'git/ref/heads/main' .github/workflows/soak-start.yml; then
-    report "soak start must resolve the exact main ref through the authenticated GitHub API"
+release_workflow=.github/workflows/release.yml
+if [ -e .github/workflows/soak-start.yml ] || [ -e .github/workflows/soak-collect.yml ] \
+    || grep -E -q '72h-soak|SOAK_SSH_|release-soak|soak-evidence' "$release_workflow" \
+    || ! grep -F -q 'sh tools/audit-release-candidate.sh "$AUDIT_COMMIT" "$RUNNER_TEMP/evidence-audit"' "$release_workflow" \
+    || ! grep -F -q 'sh tools/audit-release-candidate.sh "$remote_tag_commit" "$RUNNER_TEMP/pre-publish-audit"' "$release_workflow"; then
+    report "release must require fresh evidence and publication audits without a staging host"
 fi
 if ! grep -F -q 'StrictHostKeyChecking yes' tools/configure-soak-ssh.sh \
     || ! grep -F -q 'IdentitiesOnly yes' tools/configure-soak-ssh.sh \
-    || ! grep -F -q 'SOAK_SSH_HOST_KEYS' tools/configure-soak-ssh.sh \
-    || ! grep -F -q 'SSH_ORIGINAL_COMMAND' deploy/vaultlink-soak-remote.sh \
-    || ! grep -F -q "allowed_mode=\$1" deploy/vaultlink-soak-remote.sh \
-    || ! grep -F -q 'the SSH key cannot start a soak' deploy/vaultlink-soak-remote.sh \
-    || ! grep -F -q 'the SSH key cannot collect soak evidence' deploy/vaultlink-soak-remote.sh \
-    || ! grep -F -q 'unsupported bridge command' deploy/vaultlink-soak-remote.sh \
-    || ! grep -F -q "ssh -F \"\$SSH_CONFIG\" vaultlink-soak" .github/workflows/soak-start.yml \
-    || ! grep -F -q "ssh -F \"\$SSH_CONFIG\" vaultlink-soak collect" .github/workflows/soak-collect.yml; then
-    report "soak transport must pin the host and expose only the restricted start/collect bridge"
+    || ! grep -F -q 'SOAK_SSH_HOST_KEYS' tools/configure-soak-ssh.sh; then
+    report "the historical comparison transport must retain host pinning"
 fi
-if ! grep -F -q 'SOAK_ORCHESTRATION_SHA256' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q '/usr/local/sbin/vaultlink-soak-remote' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q '/usr/local/libexec/vaultlink/collect-soak-evidence.sh' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q 'deploy/vaultlink-soak-remote.sh' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'tools/collect-soak-evidence.sh' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'orchestration_sha256=' tools/soak-monitor.sh \
-    || ! grep -F -q 'approved_orchestration_sha256=' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'load profiles do not cover all 12 six-hour soak buckets' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'upload_integrity=server_readback' tools/load-test.sh \
+if ! grep -F -q 'upload_integrity=server_readback' tools/load-test.sh \
     || ! grep -F -q 'holder_token=$ADMISSION_DOWNLOAD_TOKEN' tools/load-test.sh \
     || ! grep -F -q 'exec curl --cert "$VAULTLINK_TLS_CLIENT_CERT"' tools/load-test.sh \
     || ! grep -F -q 'curl_exec --interface 127.0.0.1 --header "X-Forwarded-For: $identity"' tools/load-test.sh \
@@ -1178,97 +1138,24 @@ if ! grep -F -q 'SOAK_ORCHESTRATION_SHA256' deploy/vaultlink-soak-control.sh \
     || ! grep -F -q 'range_streams_per_share_max=$range_streams_per_share_max' tools/load-test.sh \
     || ! grep -F -q 'upload_share_count=5' tools/load-test.sh \
     || ! grep -F -q 'uploads_per_share=$uploads_per_share' tools/load-test.sh \
-    || ! grep -F -q 'soak load result does not prove bounded per-share sharding' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'ADMISSION_DOWNLOAD_TOKEN' docs/SOAK-RUNNER.md \
-    || ! grep -F -q 'RANGE_DOWNLOAD_TOKEN' docs/SOAK-RUNNER.md \
-    || ! grep -F -q 'UPLOAD_TOKEN_5' docs/SOAK-RUNNER.md \
-    || ! grep -F -q 'UPLOAD_VERIFY_TOKEN' docs/SOAK-RUNNER.md \
-    || ! grep -F -q '14/13/13 streams' docs/SOAK-RUNNER.md \
-    || ! grep -F -q 'two per share' docs/SOAK-RUNNER.md; then
-    report "soak evidence must bind orchestration, distributed load windows, and server-side upload readback"
-fi
-if ! grep -F -q 'SOAK_START_EPOCH=' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q 'SOAK_DEADLINE_EPOCH=' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q "systemctl --quiet is-active \"\$unit\"" tools/collect-soak-evidence.sh \
-    || ! grep -F -q "systemctl --quiet is-failed \"\$unit\"" tools/collect-soak-evidence.sh \
-    || ! grep -F -q 'monitor_deadline_exceeded' tools/collect-soak-evidence.sh \
-    || ! grep -F -q 'collector-failure.env' tools/collect-soak-evidence.sh; then
-    report "collector must turn a dead or overdue monitor into atomic partial failure evidence"
-fi
-if ! grep -F -q "[ \"\$(uname -m)\" = x86_64 ]" deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q "[ \"\$os_id\" = debian ]" deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q "[ \"\$os_version_id\" = 13 ]" deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q 'SOAK_ARCHITECTURE=amd64' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q 'os_version_id' tools/check-soak-evidence.sh; then
-    report "soak host and evidence must be bound to Debian 13 amd64"
+    || ! grep -F -q 'LOAD_PROFILE=full' tools/distro-vm-runtime-smoke.sh \
+    || ! grep -F -q 'LOAD_EXPECTED_VERSION="$4"' tools/distro-vm-runtime-smoke.sh; then
+    report "full-system load tests must bind package version, sharding, admission and server-side upload readback"
 fi
 if ! grep -F -q 'dd if=/dev/urandom' tools/load-test.sh \
-    || grep -F -q "truncate -s 64M \"\$work/upload.bin\"" tools/load-test.sh \
-    || ! grep -F -q 'at least 16 GiB' docs/SOAK-RUNNER.md; then
-    report "soak uploads must use non-sparse payloads with documented quota reserve"
+    || grep -F -q "truncate -s 64M \"\$work/upload.bin\"" tools/load-test.sh; then
+    report "load tests must use non-sparse payloads"
 fi
 if ! grep -F -x -q 'p95_limit=2.000' tools/load-test.sh \
     || ! grep -F -q 'p95_policy=${LOAD_P95_POLICY:-strict}' tools/load-test.sh \
     || ! grep -F -q "'BEGIN { exit !(p95 < limit) }'" tools/load-test.sh \
-    || ! grep -F -q 'p95 < 2.000' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'strict performance gate' docs/SOAK-RUNNER.md \
-    || ! grep -F -q '2 seconds' docs/SOAK-RUNNER.md \
     || ! grep -F -q 'p95 `<2 s`' docs/RELEASE-CHECKLIST-0.6.0.md; then
-    report "native/soak load execution, soak evidence verification, and release documentation must share the strict 2-second metadata p95 gate"
+    report "native package load execution and release documentation must share the strict 2-second metadata p95 gate"
 fi
-if ! grep -F -q 'LOAD_PROFILE=full' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_PROFILE=full' tools/distro-vm-runtime-smoke.sh \
-    || ! grep -F -q 'load_profile=full' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'snapshot_mem_total_kib' tools/check-soak-evidence.sh \
-    || ! grep -F -q '15728640' deploy/vaultlink-soak-control.sh \
-    || ! grep -F -q 'LOAD_P95_POLICY=strict' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_CONNECT_TIMEOUT_SECONDS=5' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_METADATA_MAX_TIME_SECONDS=30' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_TRANSFER_MAX_TIME_SECONDS=300' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_ADMISSION_READY_TIMEOUT_SECONDS=10' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_ADMISSION_HOLDER_MAX_TIME_SECONDS=30' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_ADMISSION_PROBE_MAX_TIME_SECONDS=5' tools/soak-monitor.sh \
-    || ! grep -F -q 'LOAD_PROFILE_READY_TIMEOUT_SECONDS=10' tools/soak-monitor.sh \
-    || ! grep -F -q "VAULTLINK_PROCESS_PID='' \\" tools/soak-monitor.sh \
-    || ! grep -F -q "VAULTLINK_PROCESS_UID='' \\" tools/soak-monitor.sh \
-    || ! grep -F -q "VAULTLINK_PROCESS_GID='' \\" tools/soak-monitor.sh \
-    || ! grep -F -q "VAULTLINK_EXPECTED_BINARY_PATH='' \\" tools/soak-monitor.sh \
-    || ! grep -F -q "VAULTLINK_EXPECTED_BINARY_SHA256='' \\" tools/soak-monitor.sh \
-    || [ "$(grep -F -c 'VAULTLINK_PROCESS_PID=' tools/soak-monitor.sh || true)" -ne 1 ] \
-    || [ "$(grep -F -c 'VAULTLINK_PROCESS_UID=' tools/soak-monitor.sh || true)" -ne 1 ] \
-    || [ "$(grep -F -c 'VAULTLINK_PROCESS_GID=' tools/soak-monitor.sh || true)" -ne 1 ] \
-    || [ "$(grep -F -c 'VAULTLINK_EXPECTED_BINARY_PATH=' tools/soak-monitor.sh || true)" -ne 1 ] \
-    || [ "$(grep -F -c 'VAULTLINK_EXPECTED_BINARY_SHA256=' tools/soak-monitor.sh || true)" -ne 1 ] \
-    || ! grep -F -q 'supervision_mode=systemd' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'metadata_p95_policy=strict' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'metadata_p95_limit_seconds=2.000' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'metadata_p95_within_limit=true' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'metadata_p95_enforced=true' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'process_starttime_ticks' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'process_starttime_ticks=5000' deploy/docker/soak-evidence-smoke.sh; then
-    report "the 72-hour soak must pin normal timeouts, systemd supervision, and strict p95 evidence"
-fi
-for soak_strict_file in \
-    .github/workflows/soak-start.yml \
-    .github/workflows/soak-collect.yml \
-    deploy/vaultlink-soak-control.sh \
-    deploy/vaultlink-soak-remote.sh \
-    deploy/vaultlink-soak@.service \
-    tools/soak-monitor.sh \
-    tools/collect-soak-evidence.sh; do
-    if grep -F -q 'LOAD_P95_POLICY=diagnostic' "$soak_strict_file"; then
-        report "$soak_strict_file must not opt the release soak into diagnostic p95"
-    fi
-    if [ "$soak_strict_file" != tools/soak-monitor.sh ] \
-        && grep -F -q 'VAULTLINK_PROCESS_PID' "$soak_strict_file"; then
-        report "$soak_strict_file must not opt the release soak into direct-PID supervision"
-    fi
-done
 if grep -R -F -q \
         --exclude=check-supply-chain-policy.sh \
         --exclude=load-test.sh \
         --exclude=package-native-load-smoke.sh \
-        --exclude=soak-monitor.sh \
         --exclude=distro-vm-runtime-smoke.sh \
         'VAULTLINK_PROCESS_PID=' .github deploy tools; then
     report "direct-PID load execution must remain confined to the native exact-package harness"
@@ -1276,25 +1163,13 @@ fi
 for numeric_script in \
     tools/load-test.sh \
     tools/check-direct-process-identity.sh \
-    tools/soak-monitor.sh \
-    tools/check-soak-evidence.sh \
-    tools/collect-soak-evidence.sh \
-    tools/configure-soak-ssh.sh \
-    deploy/vaultlink-soak-control.sh \
-    deploy/vaultlink-soak-remote.sh \
-    deploy/docker/soak-remote-smoke.sh \
-    deploy/docker/soak-evidence-smoke.sh; do
+    tools/configure-soak-ssh.sh; do
     if ! grep -F -x -q 'LC_ALL=C' "$numeric_script" \
         || ! grep -F -x -q 'LANG=C' "$numeric_script" \
         || ! grep -F -x -q 'export LC_ALL LANG' "$numeric_script"; then
         report "$numeric_script must pin C locale for numeric and ordering evidence"
     fi
 done
-if ! grep -F -q 'continue-on-error: true' .github/workflows/soak-collect.yml \
-    || ! grep -F -q 'collector_verification_failed' .github/workflows/soak-collect.yml \
-    || [ "$(grep -F -c "if: ${literal_dollar}{{ always()" .github/workflows/soak-collect.yml || true)" -lt 4 ]; then
-    report "soak collector must publish failure status and evidence after verification errors"
-fi
 for gate_context in \
     vaultlink/native-amd64 \
     vaultlink/native-arm64 \
@@ -1333,25 +1208,22 @@ for aggregate_context in \
         vaultlink/distro-vms) producer=.github/workflows/distro-vms.yml ;;
     esac
     if ! grep -F -q "context='$aggregate_context'" "$producer" \
-        || ! grep -F -q "$aggregate_context" .github/workflows/release.yml \
-        || ! grep -F -q "$aggregate_context" .github/workflows/soak-start.yml; then
-        report "candidate, soak, tag, and producer must share aggregate gate $aggregate_context"
+        || ! grep -F -q "$aggregate_context" .github/workflows/release.yml; then
+        report "candidate, tag, and producer must share aggregate gate $aggregate_context"
     fi
 done
 for architecture in amd64 arm64; do
     context="vaultlink/nixos-$architecture"
     if ! grep -F -q 'context="vaultlink/nixos-$architecture"' .github/workflows/nixos.yml \
-        || ! grep -F -q "$context" .github/workflows/release.yml \
-        || ! grep -F -q "$context" .github/workflows/soak-start.yml; then
-        report "candidate, soak, tag, and NixOS producer must share exact-commit gate $context"
+        || ! grep -F -q "$context" .github/workflows/release.yml; then
+        report "candidate, tag, and NixOS producer must share exact-commit gate $context"
     fi
     context="vaultlink/docker-$architecture"
     if ! grep -F -q 'python3 tools/publish-docker-gates.py' .github/workflows/docker-runtime.yml \
         || ! grep -F -q -- '--output evidence/docker-status.json --publish' .github/workflows/docker-runtime.yml \
         || ! grep -F -q 'f"context=vaultlink/docker-{architecture}"' tools/publish-docker-gates.py \
-        || ! grep -F -q "$context" .github/workflows/release.yml \
-        || ! grep -F -q "$context" .github/workflows/soak-start.yml; then
-        report "candidate, soak, tag, and Docker producer must share exact-commit gate $context"
+        || ! grep -F -q "$context" .github/workflows/release.yml; then
+        report "candidate, tag, and Docker producer must share exact-commit gate $context"
     fi
 done
 docker_publish=.github/workflows/docker-publish.yml
@@ -1414,52 +1286,10 @@ if ! grep -F -q "Release candidate \$candidate_commit" .github/workflows/release
     || ! grep -F -q '.display_title' .github/workflows/release.yml; then
     report "release preflight statuses must bind provenance to their workflow-dispatch mode"
 fi
-for gate_context in \
-    vaultlink/native-amd64 \
-    vaultlink/native-arm64 \
-    vaultlink/nixos-amd64 \
-    vaultlink/nixos-arm64 \
-    vaultlink/docker-amd64 \
-    vaultlink/docker-arm64 \
-    vaultlink/fuzz-600s-amd64 \
-    vaultlink/fuzz-600s-arm64 \
-    vaultlink/packages \
-    vaultlink/package-reproducibility \
-    vaultlink/distro-vms \
-    vaultlink/release-dry-run \
-    vaultlink/release-candidate-preflight; do
-    if ! grep -F -q "$gate_context" .github/workflows/soak-start.yml; then
-        report "soak start must require exact-commit gate $gate_context"
-    fi
-done
-for workflow in .github/workflows/release.yml .github/workflows/soak-start.yml; do
-    if ! grep -F -q "commits/\$candidate_commit/statuses?per_page=100" "$workflow" \
-        && ! grep -F -q "commits/\$APPROVED_COMMIT/statuses?per_page=100" "$workflow"; then
-        report "$workflow must paginate exact-commit status provenance"
-    fi
-    if ! grep -F -q "run_path=\${run_path%%@*}" "$workflow" \
-        || ! grep -E -q '^[[:space:]]+actions:[[:space:]]+read$' "$workflow"; then
-        report "$workflow must normalize Actions workflow paths and grant actions: read"
-    fi
-done
-if ! grep -F -q -- '--name "vaultlink-release-unsigned-$APPROVED_COMMIT"' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'tools/verify-package-release.sh "$candidate_artifact" "$package_version"' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'package-targets.py asset debian13-amd64 "$package_version"' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'package_version=$(sed -n' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'dpkg-deb -x "$candidate_artifact/$deb" "$extracted"' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'usr/lib/vaultlink/package/vaultlink' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'candidate_binary_sha256' .github/workflows/soak-start.yml \
-    || ! grep -F -q 'steps.validate.outputs.binary_sha256' .github/workflows/soak-start.yml; then
-    report "soak start must bind its live binary hash to the final Debian 13 amd64 DEB payload"
-fi
-if ! grep -F -q 'ExecStart=/usr/local/libexec/vaultlink/soak-monitor.sh' deploy/vaultlink-soak@.service \
-    || ! grep -F -x -q 'Group=vaultlink-soak' deploy/vaultlink-soak@.service \
-    || ! grep -F -x -q 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE' deploy/vaultlink-soak@.service \
-    || ! grep -F -x -q 'AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE' deploy/vaultlink-soak@.service \
-    || [ "$(grep -F -c -- '-m 2750' deploy/vaultlink-soak-control.sh || true)" -lt 2 ] \
-    || ! grep -F -q "install -d -m 2750 \"\$SOAK_EVIDENCE_DIR\"" tools/soak-monitor.sh \
-    || ! grep -F -q 'SOAK_SECONDS=259200' deploy/vaultlink-soak-control.sh; then
-    report "host-side systemd soak must retain the 72-hour monitor contract"
+if ! grep -F -q 'commits/$candidate_commit/statuses?per_page=100' "$release_workflow" \
+    || ! grep -F -q 'run_path=${run_path%%@*}' "$release_workflow" \
+    || ! grep -E -q '^[[:space:]]+actions:[[:space:]]+read$' "$release_workflow"; then
+    report "release must validate exact-commit status and workflow provenance"
 fi
 
 repro_workflow=.github/workflows/reproducibility.yml
@@ -1810,20 +1640,9 @@ if ! grep -F -q 'metadata_capacity_retry_limit_per_client=3' "$load_test" \
         tools/test-load-metadata.py \
     || ! grep -F -q 'metadata-capacity-retries.csv' "$load_test" \
     || ! grep -F -q 'metadata_attempts=$metadata_attempts' "$load_test" \
-    || ! grep -F -q 'soak load result does not retain the bounded capacity retry contract' \
-        tools/check-soak-evidence.sh \
-    || ! grep -F -q 'metadata-capacity-retries.csv' tools/check-soak-evidence.sh \
-    || ! grep -F -q 'accepted a capacity response beyond 1.1 seconds' \
-        deploy/docker/soak-evidence-smoke.sh \
-    || ! grep -F -q 'accepted an uncounted unterminated capacity row' \
-        deploy/docker/soak-evidence-smoke.sh \
-    || ! grep -F -q 'rejected a successful profile without capacity retries' \
-        deploy/docker/soak-evidence-smoke.sh \
     || ! grep -F -q 'metadata_capacity_retry_limit_per_client' "$vm_runtime_smoke" \
     || ! grep -F -q 'metadata_capacity_retry_limit_per_client=3' "$vm_harness" \
-    || ! grep -F -q 'metadata-capacity-retries.csv' "$vm_harness" \
-    || ! grep -F -q 'retry at most three capacity responses' docs/SOAK-RUNNER.md \
-    || ! grep -F -q '`metadata-capacity-retries.csv`' docs/SOAK-RUNNER.md; then
+    || ! grep -F -q 'metadata-capacity-retries.csv' "$vm_harness"; then
     report "metadata load capacity retries must be bounded and prove Retry-After plus the 1.1-second overload SLO"
 fi
 if [ "$(grep -F -x -c 'ssh_deletekeys: true' "$vm_harness" || true)" -ne 1 ] \
@@ -2443,8 +2262,8 @@ if ! grep -F -q 'value < 2.000' "$package_native_load_smoke" \
     || ! grep -F -q 'sqlite_integrity=ok' "$package_native_load_smoke"; then
     report "native exact-package evidence must independently enforce p95, status/hash, RSS, PID, readiness, SQLite, and 50/20/5 CI smoke completeness"
 fi
-if ! grep -F -q 'REAL_UPDATE_NEW_VERSION: 0.7.3' "$package_workflow" \
-    || ! grep -F -x -q 'REAL_PACKAGE_NEW_VERSION ?= 0.7.3' Makefile \
+if ! grep -F -q 'REAL_UPDATE_NEW_VERSION: 0.7.4' "$package_workflow" \
+    || ! grep -F -x -q 'REAL_PACKAGE_NEW_VERSION ?= 0.7.4' Makefile \
     || ! printf '%s\n' "$package_build_job" \
         | grep -F -q 'git archive "$GITHUB_SHA" | tar -x -C "$fixture_source"' \
     || ! printf '%s\n' "$package_build_job" \
@@ -2523,8 +2342,7 @@ if ! grep -F -q 'unsigned_asset_count=11' tools/assemble-package-release.sh \
     report "release assembly must enforce 11/21 assets, verify the draft, and prove immutable publication"
 fi
 if grep -E -q '(assemble-release-archive|VaultLink-.*\.tar\.gz|SHA256SUMS-(amd64|arm64)|vaultlink-release-(amd64|arm64))' \
-        .github/workflows/release.yml .github/workflows/reproducibility.yml \
-        .github/workflows/soak-start.yml; then
+        .github/workflows/release.yml .github/workflows/reproducibility.yml; then
     report "package-only release workflows must not publish legacy archives or standalone binaries"
 fi
 if grep -R -E -q 'gh[[:space:]]+release[[:space:]]+(delete|delete-asset)' .github/workflows tools deploy packaging; then
@@ -2534,9 +2352,8 @@ if ! grep -F -q 'exactly those 21 project assets' release/README.md \
     || ! grep -F -q '`UNPROVISIONED`' release/README.md \
     || ! grep -F -q '`SOURCE_DATE_EPOCH`' release/README.md \
     || ! grep -F -q 'package-only GitHub release' docs/RELEASE-CHECKLIST-0.6.0.md \
-    || ! grep -F -q 'exactly 21 project-provided assets' docs/PACKAGING.md \
-    || ! grep -F -q 'exact final Debian 13 amd64 DEB' docs/SOAK-RUNNER.md; then
-    report "0.6.0 package, signing, bootstrap, and final-DEB soak contracts must be documented"
+    || ! grep -F -q 'exactly 21 project-provided assets' docs/PACKAGING.md; then
+    report "0.6.0 package, signing, and bootstrap contracts must be documented"
 fi
 if grep -F -q 'Persistent native CI runners' THREAT_MODEL.md \
     || grep -F -q 'Signed private GitHub release' THREAT_MODEL.md \

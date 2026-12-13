@@ -4,19 +4,13 @@ on:
   schedule:
     - cron: "43 3 * * *"
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      commit_sha:
-        description: Frozen candidate commit reported by the soak collector
-        required: true
-        type: string
 
 permissions:
   contents: read
   statuses: write
 
 concurrency:
-  group: security-audit-${{ inputs.commit_sha || github.sha }}
+  group: security-audit-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -25,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
-      AUDIT_COMMIT: ${{ inputs.commit_sha || github.sha }}
+      AUDIT_COMMIT: ${{ github.sha }}
     steps:
       - name: Mark security audit pending on the candidate
         env:

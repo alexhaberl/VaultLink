@@ -173,10 +173,4 @@ if [ "$(id -u)" -eq 0 ] && id vaultlink >/dev/null 2>&1 \
     sh deploy/docker/load-fixture-smoke.sh
 fi
 
-if [ "$(uname -s)" = Linux ]; then
-    sh deploy/docker/soak-evidence-smoke.sh
-else
-    echo "Skipping Linux-only soak evidence smoke on $(uname -s)"
-fi
-
 echo "Deployment asset checks passed"

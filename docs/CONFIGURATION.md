@@ -160,7 +160,7 @@ values above 10 require a loopback listener. The offline QEMU full-load gate
 uses 180 seconds on its isolated loopback listener because TCG can delay 150
 simultaneous handshakes; its clients allow 210 seconds to connect. This
 exception lengthens the time a local unauthenticated peer can occupy a
-handshake slot. Native package tests and the dedicated 72-hour soak retain
+handshake slot. Native package tests retain
 the 10-second default.
 
 ### Standalone TLS with PEM files

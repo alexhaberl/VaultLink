@@ -114,7 +114,7 @@ migration_pid=
 
 # The exact installed package payload is then exercised natively on the
 # target's same-architecture runner with the smaller CI smoke workload.
-# Full-load performance is qualified by the dedicated 72-hour soak VM.
+# Full-system QEMU tests exercise the larger workload with diagnostic timing.
 sh tools/package-native-load-smoke.sh \
     "$target_id" "$version" "$package" "$api_work" "$native_load_evidence"
 
