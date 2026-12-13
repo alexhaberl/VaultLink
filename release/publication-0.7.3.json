@@ -1,0 +1,313 @@
+{
+  "version": "0.7.3",
+  "tag": "v0.7.3",
+  "tag_object_sha": "3e5159b3472d919855332c900808178244e92294",
+  "commit_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+  "release_id": 480805726,
+  "release_url": "https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.3",
+  "published_at": "2026-12-13T21:03:48Z",
+  "verified_at": "2026-12-13T21:11:41.487625+00:00",
+  "immutable": true,
+  "latest": true,
+  "asset_count": 21,
+  "tag_verification": {
+    "verified": true,
+    "reason": "valid",
+    "verified_at": "2026-12-13T21:00:13Z"
+  },
+  "release_workflow": {
+    "run_id": 49163140222,
+    "run_attempt": 1,
+    "conclusion": "success",
+    "url": "https://github.com/alexhaberl/VaultLink/actions/runs/49163140222"
+  },
+  "signature_verification": "All ten Minisign signatures verified in the release workflow before and after draft upload and independently on the downloaded public assets.",
+  "public_asset_digests_verified": true,
+  "checksum_manifest_verified": true,
+  "debian13_amd64_binary_sha256": "fdbb1869759fc060cbb2f4bc54a86b83589f422be69a13475872d81f832d0df0",
+  "effective_qualification_artifact": "effective-qualification-b854c5b65be78880ef90a907cd5be072bb49becf-49163140222-1",
+  "unsigned_preflight_bytes_verified": true,
+  "evidence_audit": {
+    "commit": "b854c5b65be78880ef90a907cd5be072bb49becf",
+    "lock_sha256": "57712e9b756f0423884006c909aa91a48197ebc46dd5e82e878b8fc5254b31b4",
+    "database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+    "audit_version": "0.22.2",
+    "started_at": "2026-12-13T20:54:24Z",
+    "finished_at": "2026-12-13T20:54:28Z",
+    "exit_code": "0"
+  },
+  "evidence_audit_artifact": {
+    "id": 16696611036,
+    "name": "evidence-audit-b854c5b65be78880ef90a907cd5be072bb49becf-49162359896-1",
+    "digest": "sha256:524d049e72649dc81e1cac92a4c4db58eaf92bd67c8b2082c2208b0c9f0ac284"
+  },
+  "pre_publish_audit": {
+    "commit": "b854c5b65be78880ef90a907cd5be072bb49becf",
+    "lock_sha256": "57712e9b756f0423884006c909aa91a48197ebc46dd5e82e878b8fc5254b31b4",
+    "database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+    "audit_version": "0.22.2",
+    "started_at": "2026-12-13T21:03:44Z",
+    "finished_at": "2026-12-13T21:03:47Z",
+    "exit_code": "0"
+  },
+  "pre_publish_audit_artifact": {
+    "id": 16696642105,
+    "name": "pre-publish-audit-b854c5b65be78880ef90a907cd5be072bb49becf-49163140222-1",
+    "digest": "sha256:e4a1b2bda7cc03b53f1eb5a9fe602d6b3403aa1841bafed5bbf819cf1e3fcfac"
+  },
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 1027,
+      "sha256": "5674e9b69aad73ed478671d19a314b7004221b703e58ecbe0409523ddcae6bc2",
+      "github_asset_id": 876390405
+    },
+    {
+      "name": "SHA256SUMS.minisig",
+      "size": 305,
+      "sha256": "5974819348a923ee49fb71b950e136c357ed9a16d41a577b09ec6b74db59d3ba",
+      "github_asset_id": 876390407
+    },
+    {
+      "name": "vaultlink-0.7.3-1-x86_64.pkg.tar.zst",
+      "size": 8737658,
+      "sha256": "57b320edc364312ec746dd50c60f0fa9d8a1335a328bf4d6f78f5ce8004edcd7",
+      "github_asset_id": 876390409
+    },
+    {
+      "name": "vaultlink-0.7.3-1-x86_64.pkg.tar.zst.minisig",
+      "size": 331,
+      "sha256": "0e7bc1307213704b33e41f1aede5fec18e3b03461ac01cd95d78d3991985ab88",
+      "github_asset_id": 876390404
+    },
+    {
+      "name": "vaultlink-0.7.3-1.fc44.aarch64.rpm",
+      "size": 6940240,
+      "sha256": "89c453827a9b3a90f8b2aa4a09de440e564c8a9beef45d77e13c45912fda8220",
+      "github_asset_id": 876390401
+    },
+    {
+      "name": "vaultlink-0.7.3-1.fc44.aarch64.rpm.minisig",
+      "size": 329,
+      "sha256": "7cc3b036dc0c4205875edbd33f89214ee0682a502b8f7d7594dc2d4c96d59046",
+      "github_asset_id": 876390442
+    },
+    {
+      "name": "vaultlink-0.7.3-1.fc44.x86_64.rpm",
+      "size": 7183989,
+      "sha256": "a6fb715c4b84485538bdcb839d77a2e46dfd3060f001752fbffad6629adc6315",
+      "github_asset_id": 876390441
+    },
+    {
+      "name": "vaultlink-0.7.3-1.fc44.x86_64.rpm.minisig",
+      "size": 328,
+      "sha256": "374a673aeae43ec95c86b48e285cb39928149e27b9168530e633a1c622859a65",
+      "github_asset_id": 876390443
+    },
+    {
+      "name": "vaultlink-0.7.3-sbom-bundle.json",
+      "size": 2369098,
+      "sha256": "9eccbde5f4ed497cc7da2f01f164fe297265a5bffcf87976bf17ae94363adb05",
+      "github_asset_id": 876390460
+    },
+    {
+      "name": "vaultlink_0.7.3-1+deb13_amd64.deb",
+      "size": 6517012,
+      "sha256": "8f786b25e94d34ff7f7bfadd16ffbaba76b3f7c79b5261db14c7342c6fbf7c52",
+      "github_asset_id": 876390463
+    },
+    {
+      "name": "vaultlink_0.7.3-1+deb13_amd64.deb.minisig",
+      "size": 328,
+      "sha256": "3edcaddbef4859d7e0933f3f84c511ef092aae9c85276e3c2d617bc12f911b04",
+      "github_asset_id": 876390473
+    },
+    {
+      "name": "vaultlink_0.7.3-1+deb13_arm64.deb",
+      "size": 5853572,
+      "sha256": "4f1e1fdf0cf43290d515e61e1481bb15e03b5630dbbc8c92fe4db9095adb846a",
+      "github_asset_id": 876390477
+    },
+    {
+      "name": "vaultlink_0.7.3-1+deb13_arm64.deb.minisig",
+      "size": 328,
+      "sha256": "21ea2f06118b9f5b8769e442b60367aad515bb9f3d47d5704e3392a3f6149248",
+      "github_asset_id": 876390529
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu24.04_amd64.deb",
+      "size": 6485616,
+      "sha256": "2ebd189f3cd12d97f038d6100f22ea336d7eef48e5c2c97075e5fa227ca9e845",
+      "github_asset_id": 876390530
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu24.04_amd64.deb.minisig",
+      "size": 334,
+      "sha256": "1f0097a6f4455effe207bf185be3389a4cc45e2ee2fe37854bd1e932cb7bc214",
+      "github_asset_id": 876390538
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu24.04_arm64.deb",
+      "size": 5845100,
+      "sha256": "04523a4cd67e8c2522afe586a9f05fb36feefbfc25bb34fef3d4db4955ef3455",
+      "github_asset_id": 876390545
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu24.04_arm64.deb.minisig",
+      "size": 334,
+      "sha256": "18848f2f1b00f3f097cfc50ef35c7bd2fd65f127ebc91bd50b44dfdaef75493c",
+      "github_asset_id": 876390557
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu26.04_amd64.deb",
+      "size": 6536028,
+      "sha256": "e5c15be2b953a48abdd7d5d14b5b46038693626159f85f13d1d5c5c460b8a934",
+      "github_asset_id": 876390562
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu26.04_amd64.deb.minisig",
+      "size": 334,
+      "sha256": "cc48b0b8318e21be6ae6c5206337ff0eddc2dc63a44b71f72f7c4f90ee13381c",
+      "github_asset_id": 876390575
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu26.04_arm64.deb",
+      "size": 5922536,
+      "sha256": "f444c4bb8e75aee67290f7fb3dab2c96e15e3b85a41fa6a9e2e08387617e08f2",
+      "github_asset_id": 876390607
+    },
+    {
+      "name": "vaultlink_0.7.3-1+ubuntu26.04_arm64.deb.minisig",
+      "size": 334,
+      "sha256": "df0bc491f27da3401298357dbe8ae4c27215e8cf909983b503e8cc51399b2931",
+      "github_asset_id": 876390605
+    }
+  ],
+  "docker_qualification": {
+    "architectures": {
+      "amd64": {
+        "artifact_id": 16692998714,
+        "artifact_name": "docker-qualification-amd64-b854c5b65be78880ef90a907cd5be072bb49becf-49152984336-1",
+        "artifact_sha256": "27fadf004285e1274b2a92b042eebc319a87b10c7dab1ef898e928f6f2cf0a86",
+        "binary_sha256": "fdbb1869759fc060cbb2f4bc54a86b83589f422be69a13475872d81f832d0df0",
+        "repository": "alexhaberl/VaultLink",
+        "run_attempt": 1,
+        "run_id": 49152984336,
+        "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf"
+      },
+      "arm64": {
+        "artifact_id": 16692542998,
+        "artifact_name": "docker-qualification-arm64-b854c5b65be78880ef90a907cd5be072bb49becf-49152984336-1",
+        "artifact_sha256": "b176e9bb719f22ea263c4589348a6fa63ea35326456ab602cecfdd64716e1629",
+        "binary_sha256": "62377cf9216b240d3436f1c723e1ea4f8391afd2c079c9f6b9c77496ec84a6fe",
+        "repository": "alexhaberl/VaultLink",
+        "run_attempt": 1,
+        "run_id": 49152984336,
+        "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf"
+      }
+    },
+    "commit": "b854c5b65be78880ef90a907cd5be072bb49becf",
+    "repository": "alexhaberl/VaultLink",
+    "run_attempt": 1,
+    "run_id": 49152984336,
+    "schema_version": 1,
+    "version": "0.7.3",
+    "workflow": ".github/workflows/docker-runtime.yml"
+  },
+  "qualification": {
+    "packages_run_id": 49152984223,
+    "reproducibility_run_id": 49154554139,
+    "distro_vms_run_id": 49154551010,
+    "dry_run_id": 49160839827,
+    "candidate_unsigned": {
+      "repository": "alexhaberl/VaultLink",
+      "run_id": 49162009081,
+      "run_attempt": 1,
+      "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_id": 16695779326,
+      "artifact_name": "vaultlink-release-unsigned-b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_sha256": "f336daa6e3fcf207e0732dcaf0cc98cbba2b70e4e2395b595dd79172319ea5ef"
+    },
+    "evidence_unsigned": {
+      "repository": "alexhaberl/VaultLink",
+      "run_id": 49162359896,
+      "run_attempt": 1,
+      "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_id": 16695454396,
+      "artifact_name": "vaultlink-release-unsigned-b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_sha256": "b95f2bc4b86b2e79fd4350b0e4ba396a88622646cedf064ab1fdbec9e8c2f9c4"
+    },
+    "effective_evidence": {
+      "repository": "alexhaberl/VaultLink",
+      "run_id": 49162359896,
+      "run_attempt": 1,
+      "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_id": 16695354730,
+      "artifact_name": "effective-qualification-b854c5b65be78880ef90a907cd5be072bb49becf-49162359896-1",
+      "artifact_sha256": "06cc8b46c8d5d0878d054b4ba2b53966faf9943e36bd93c8c58cf73e4b5cd621"
+    },
+    "effective_tag": {
+      "repository": "alexhaberl/VaultLink",
+      "run_id": 49163140222,
+      "run_attempt": 1,
+      "workflow_sha": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "artifact_id": 16696885895,
+      "artifact_name": "effective-qualification-b854c5b65be78880ef90a907cd5be072bb49becf-49163140222-1",
+      "artifact_sha256": "ddc8092b2023eaaea0ac06ffe06988b302d7b22d67b928a9cba06d774d609417"
+    },
+    "accepted_findings": [
+      "QUAL-001",
+      "QUAL-006"
+    ]
+  },
+  "docker_publication": {
+    "run_id": 49163572525,
+    "run_attempt": 1,
+    "conclusion": "success",
+    "url": "https://github.com/alexhaberl/VaultLink/actions/runs/49163572525",
+    "image_reference": "ghcr.io/alexhaberl/vaultlink@sha256:e9f5bfdb176fb265a8b5c6883f2a2349cf5d13fb46e6c3486a38c1cb317e8fce",
+    "proof_artifact": {
+      "id": 16697262247,
+      "node_id": "MDg6QXJ0aWZhY3QxNjY5NzI2MjI0Nw==",
+      "name": "docker-release-proof-v0.7.3-49163572525-1",
+      "size_in_bytes": 696,
+      "url": "https://api.github.com/repos/alexhaberl/VaultLink/actions/artifacts/16697262247",
+      "archive_download_url": "https://api.github.com/repos/alexhaberl/VaultLink/actions/artifacts/16697262247/zip",
+      "expired": false,
+      "digest": "sha256:2121569d98db32bcbdae55fa13507822861b9f51ec5fc932418253a8f82fc12c",
+      "created_at": "2026-12-13T21:11:18Z",
+      "updated_at": "2026-12-13T21:11:18Z",
+      "expires_at": "2027-03-13T21:03:56Z",
+      "workflow_run": {
+        "id": 49163572525,
+        "repository_id": 1291468377,
+        "head_repository_id": 1291468377,
+        "head_branch": "main",
+        "head_sha": "b854c5b65be78880ef90a907cd5be072bb49becf"
+      }
+    },
+    "proof": {
+      "architectures": {
+        "amd64": {
+          "child_digest": "sha256:b9defa3777f0217bbbc0055ee0ff30d0b927b18173b6054b0aa6c7ba3e67cd1c",
+          "published_binary_sha256": "fdbb1869759fc060cbb2f4bc54a86b83589f422be69a13475872d81f832d0df0",
+          "qualification_artifact_sha256": "27fadf004285e1274b2a92b042eebc319a87b10c7dab1ef898e928f6f2cf0a86",
+          "qualified_binary_sha256": "fdbb1869759fc060cbb2f4bc54a86b83589f422be69a13475872d81f832d0df0"
+        },
+        "arm64": {
+          "child_digest": "sha256:b69152b72aa39c80f99e3407f0fb4575dc75ca2ba273db54b63ed76513efede0",
+          "published_binary_sha256": "62377cf9216b240d3436f1c723e1ea4f8391afd2c079c9f6b9c77496ec84a6fe",
+          "qualification_artifact_sha256": "b176e9bb719f22ea263c4589348a6fa63ea35326456ab602cecfdd64716e1629",
+          "qualified_binary_sha256": "62377cf9216b240d3436f1c723e1ea4f8391afd2c079c9f6b9c77496ec84a6fe"
+        }
+      },
+      "commit": "b854c5b65be78880ef90a907cd5be072bb49becf",
+      "index_digest": "sha256:e9f5bfdb176fb265a8b5c6883f2a2349cf5d13fb46e6c3486a38c1cb317e8fce",
+      "qualification_attempt": 1,
+      "qualification_run": 49152984336,
+      "repository": "alexhaberl/VaultLink",
+      "schema_version": 1,
+      "tag": "v0.7.3"
+    }
+  }
+}

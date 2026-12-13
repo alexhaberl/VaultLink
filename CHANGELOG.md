@@ -57,6 +57,7 @@
 
 [All changes since v0.7.2](https://github.com/alexhaberl/VaultLink/compare/v0.7.2...v0.7.3)
 · [Release checklist](docs/RELEASE-CHECKLIST-0.7.3.md)
+· [Publication receipt](release/publication-0.7.3.json)
 
 ## 0.7.2 — 2026-10-05
 

@@ -1,9 +1,9 @@
 # Native package support
 
-This document describes the **supported 0.7.2 package contract**.
-The immutable [release](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.2)
-was published on 2026-10-05 after completing the
-[release checklist](RELEASE-CHECKLIST-0.7.2.md). Use the
+This document describes the **supported 0.7.3 package contract**.
+The immutable [release](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.3)
+was published on 2026-12-13 after completing the
+[release checklist](RELEASE-CHECKLIST-0.7.3.md). Use the
 [installation guide](INSTALLATION.md) to verify and install the signed packages.
 
 The GitHub release assets are native, signed operating-system packages.
@@ -12,12 +12,12 @@ GHCR image. GitHub's automatically generated source archives are source material
 not supported installation artifacts. VaultLink does not publish a package
 repository, a standalone binary, or a project tar archive.
 
-The immutable 0.7.2 release also supports a
+The immutable 0.7.3 release also supports a
 [NixOS 26.05 repository-flake deployment](NIXOS.md), built by users from the
 signed release tag. NixOS does not add a GitHub release asset, native package
 target, package marker or native updater. Its own amd64 and arm64 build and
 booted local/SMB tests must pass before that target is marked supported.
-Version 0.7.2 also supports [Docker Engine](DOCKER.md),
+Version 0.7.3 also supports [Docker Engine](DOCKER.md),
 [rootless Docker](DOCKER-ROOTLESS.md) and [Kubernetes](KUBERNETES.md)
 deployments using one digest-addressed GHCR multiarch image. Its native amd64
 and arm64 runtime gates include all three deployment modes and must pass on
@@ -43,9 +43,9 @@ than repeat target lists in workflow YAML.
 | Arch Linux, 2026-08-25 snapshot | x86_64 | `.pkg.tar.zst` |
 
 The Arch snapshot is the manifest's `snapshot_date`, **2026-08-25** for
-VaultLink 0.7.2. It is independent of the release publication date.
+VaultLink 0.7.3. It is independent of the release publication date.
 
-For the 0.7.3 candidate, the manifest defines the following assets. Use the
+The manifest defines the following assets for 0.7.3. Use the
 [installation guide](INSTALLATION.md) for the currently supported packages.
 
 | Target | Release asset |
@@ -133,7 +133,7 @@ an unbound markerless installation.
 ### Trusted staging and DEB initial-install boundary
 
 First create a new root-owned mode-`0700` staging directory with
-`sudo mktemp -d /var/tmp/vaultlink-release-0.7.2.XXXXXXXX`; never reuse a fixed
+`sudo mktemp -d /var/tmp/vaultlink-release-0.7.3.XXXXXXXX`; never reuse a fixed
 or pre-existing path. Copy the package, its direct signature, `SHA256SUMS`, its
 signature, and the separately trusted public key into it. Bind the staged key
 to SHA-256
@@ -154,7 +154,7 @@ The Fedora full-system gate exercises that exact path and requires no
 VaultLink-related AVC denials plus final package/runtime parity.
 
 For Debian and Ubuntu, read `Depends` from that exact verified, root-owned DEB
-with `dpkg-deb -f`. Version 0.7.2 requires the exact field
+with `dpkg-deb -f`. Version 0.7.3 requires the exact field
 `ca-certificates, curl, libc6, libgcc-s1, mawk, minisign, sqlite3, systemd`.
 Before running `dpkg -i`, query every one of those package names with
 `dpkg-query` and require the state `installed`; this is an offline preflight
