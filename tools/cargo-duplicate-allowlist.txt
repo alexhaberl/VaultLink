@@ -19,3 +19,9 @@ synstructure
 # The parking_lot_core 0.9/0.10 branches use redox_syscall 0.5/0.9 on Redox.
 # Remove together with the parking_lot generation exceptions above.
 redox-syscall
+
+# polling 3.12 requires windows-sys 0.101 and windows-link 0.101 on Windows.
+# rpassword 7.5.5 still requires windows-sys 0.61, which uses windows-link 0.2.
+# Remove each exception once the corresponding Windows dependencies converge.
+windows-link
+windows-sys
