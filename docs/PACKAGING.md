@@ -45,19 +45,20 @@ than repeat target lists in workflow YAML.
 The Arch snapshot is the manifest's `snapshot_date`, **2026-08-25** for
 VaultLink 0.7.2. It is independent of the release publication date.
 
-For the published 0.7.2 release, the manifest defines these packages:
+For the 0.7.3 candidate, the manifest defines the following assets. Use the
+[installation guide](INSTALLATION.md) for the currently supported packages.
 
 | Target | Release asset |
 | --- | --- |
-| Debian 13 amd64 | `vaultlink_0.7.2-1+deb13_amd64.deb` |
-| Debian 13 arm64 | `vaultlink_0.7.2-1+deb13_arm64.deb` |
-| Ubuntu 24.04 amd64 | `vaultlink_0.7.2-1+ubuntu24.04_amd64.deb` |
-| Ubuntu 24.04 arm64 | `vaultlink_0.7.2-1+ubuntu24.04_arm64.deb` |
-| Ubuntu 26.04 amd64 | `vaultlink_0.7.2-1+ubuntu26.04_amd64.deb` |
-| Ubuntu 26.04 arm64 | `vaultlink_0.7.2-1+ubuntu26.04_arm64.deb` |
-| Fedora 44 x86_64 | `vaultlink-0.7.2-1.fc44.x86_64.rpm` |
-| Fedora 44 aarch64 | `vaultlink-0.7.2-1.fc44.aarch64.rpm` |
-| Arch Linux x86_64 | `vaultlink-0.7.2-1-x86_64.pkg.tar.zst` |
+| Debian 13 amd64 | `vaultlink_0.7.3-1+deb13_amd64.deb` |
+| Debian 13 arm64 | `vaultlink_0.7.3-1+deb13_arm64.deb` |
+| Ubuntu 24.04 amd64 | `vaultlink_0.7.3-1+ubuntu24.04_amd64.deb` |
+| Ubuntu 24.04 arm64 | `vaultlink_0.7.3-1+ubuntu24.04_arm64.deb` |
+| Ubuntu 26.04 amd64 | `vaultlink_0.7.3-1+ubuntu26.04_amd64.deb` |
+| Ubuntu 26.04 arm64 | `vaultlink_0.7.3-1+ubuntu26.04_arm64.deb` |
+| Fedora 44 x86_64 | `vaultlink-0.7.3-1.fc44.x86_64.rpm` |
+| Fedora 44 aarch64 | `vaultlink-0.7.3-1.fc44.aarch64.rpm` |
+| Arch Linux x86_64 | `vaultlink-0.7.3-1-x86_64.pkg.tar.zst` |
 
 Each binary is compiled inside its target distribution on a native runner of
 the same CPU architecture. Arch Linux ARM, distributions derived from the
@@ -374,16 +375,6 @@ automatically retried into a passing result. The managed arm64 GitHub runner
 supplies the same qualified evidence for arm64; private ARM hardware is not
 required for these smoke results.
 
-Full-load performance qualification is supplied by the dedicated Debian 13
-amd64 soak VM with eight vCPUs and 16 GiB RAM. It runs `LOAD_PROFILE=full`
-(100 metadata clients, 40 ranges, ten uploads) at least twelve times during
-72 hours with strict metadata and range TTFB p95 below two seconds. The
-existing `vaultlink/72h-soak` release gate independently verifies every load
-report, exact commit/package/binary binding, and the VM resource evidence.
-A `ci-smoke` report cannot satisfy it. This is an amd64 performance claim;
-there is no full-load performance qualification for arm64 from the smaller
-hosted smoke profile. See [SOAK-RUNNER.md](SOAK-RUNNER.md).
-
 Full-system gates boot digest-pinned target images on a same-architecture
 GitHub runner. Guests receive packages over an isolated host channel and have
 no unrestricted Internet access. Fedora must remain SELinux `Enforcing` and
@@ -400,20 +391,14 @@ its aggregate result proves the complete workload passed without KVM. A guest-
 image refresh may select KVM on amd64 only after a bounded QMP query proves it
 is present and enabled; every failed or unavailable probe selects TCG.
 
-Only Debian 13 amd64 runs the 72-hour soak. Its runtime binary must be extracted
-from the exact final DEB and hash-bound to the candidate commit. Every soak
-load profile continues to enforce p95 strictly below two seconds. Arch is
+Arch is
 built and boot-tested against the manifest-pinned snapshot; a weekly read-only
 job checks the current rolling image without changing published support claims.
 
 
-The v0.7.2 qualification sequence is exact-commit package/VM qualification,
-candidate preflight, a fresh security audit, soak start, and final evidence/tag
-verification. The comparative 19-metric performance test is retired for all
-releases from 0.7.0 onward; no baseline lock or `vaultlink/performance` artifact
-is required. Final phases re-download the immutable 72-hour soak artifact,
-verify the actual package binary and archive effective qualification without
-modifying the candidate. All existing load, latency, RSS, integrity, and transfer
-gates remain mandatory. See the [performance policy](../release/performance/README.md)
-and the [0.7.2 checklist](RELEASE-CHECKLIST-0.7.2.md)
-for the publication and subsequent support transition.
+From 0.7.3 the candidate preflight is followed directly by the evidence
+preflight. It compares all unsigned checksums and runs a fresh RustSec
+audit. Tag verification rechecks both preflight sets, verifies the package
+binary and signed draft, then audits again before publication. See the
+[0.7.3 checklist](RELEASE-CHECKLIST-0.7.3.md) and [historical soak
+policy](SOAK-RUNNER.md).

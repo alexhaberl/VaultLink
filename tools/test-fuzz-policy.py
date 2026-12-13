@@ -29,7 +29,7 @@ class FuzzPolicyTests(unittest.TestCase):
             "tools/fuzz-corpus.py", "Makefile", ".gitattributes",
             ".github/workflows/fuzz.yml", ".github/workflows/fuzz-smoke.yml",
             ".github/workflows/fuzz-coverage.yml", ".github/workflows/release.yml",
-            ".github/workflows/soak-start.yml", "deploy/docker/Dockerfile.setup-smoke",
+            "deploy/docker/Dockerfile.setup-smoke",
         ):
             destination = self.root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -132,12 +132,11 @@ class FuzzPolicyTests(unittest.TestCase):
         self.reject_edit(".github/workflows/fuzz-smoke.yml", "FUZZ_MAX_TOTAL_TIME: 30", "FUZZ_MAX_TOTAL_TIME: 1")
 
     def test_both_native_architecture_release_gates_are_required(self):
-        for workflow in ("release.yml", "soak-start.yml"):
-            for architecture in ("amd64", "arm64"):
-                command = f"validate_gate vaultlink/fuzz-600s-{architecture} .github/workflows/fuzz.yml"
-                for replacement in (":", "# " + command):
-                    with self.subTest(workflow=workflow, architecture=architecture, replacement=replacement):
-                        self.reject_edit(f".github/workflows/{workflow}", command, replacement)
+        for architecture in ("amd64", "arm64"):
+            command = f"validate_gate vaultlink/fuzz-600s-{architecture} .github/workflows/fuzz.yml"
+            for replacement in (":", "# " + command):
+                with self.subTest(architecture=architecture, replacement=replacement):
+                    self.reject_edit(".github/workflows/release.yml", command, replacement)
 
     def test_coverage_must_follow_the_fuzz_producer_and_exact_commit(self):
         changes = (

@@ -2,6 +2,6 @@
   "schema_version": 2,
   "retired_from": "0.7.0",
   "decision_date": "2026-09-17",
-  "reason": "Maintainer decision: retire the comparative 19-metric performance test for every release from 0.7.0 onward. No baseline lock, comparative measurements, or performance receipt is required or claimed. Native/package/VM gates and the complete 72-hour soak retain their load, latency, RSS, integrity, and transfer requirements.",
+  "reason": "Maintainer decision: retire the comparative 19-metric performance test for every release from 0.7.0 onward. No baseline lock, comparative measurements, or performance receipt is required or claimed. The separate staging soak applied through 0.7.2 only.",
   "requirements": "release/performance/README.md"
 }

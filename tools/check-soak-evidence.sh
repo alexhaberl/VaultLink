@@ -80,21 +80,12 @@ case "$binary_sha256" in *[!0-9a-f]*|'') echo "invalid soak binary hash" >&2; ex
 orchestration_sha256=$(value orchestration_sha256)
 case "$orchestration_sha256" in *[!0-9a-f]*|'') echo "invalid orchestration hash" >&2; exit 1 ;; esac
 [ "${#orchestration_sha256}" -eq 64 ] || { echo "invalid orchestration hash" >&2; exit 1; }
-approved_orchestration_sha256=$(
-    for file in \
-        deploy/vaultlink-soak-control.sh \
-        deploy/vaultlink-soak-remote.sh \
-        tools/soak-monitor.sh \
-        tools/load-test.sh \
-        tools/load-metadata.py \
-        tools/collect-soak-evidence.sh \
-        deploy/vaultlink-soak@.service; do
-        [ -f "$file" ] || { echo "approved orchestration file is missing: $file" >&2; exit 1; }
-        sha256sum "$file" | awk '{print $1}'
-    done | sha256sum | awk '{print $1}'
-)
+# Historical verifier only. SHA-256 of the seven newline-separated file
+# digests in the original v0.7.2 start workflow order at the signed commit.
+[ "$expected_commit" = eef652c9d5bb6e7f9420a5a915a01458a54dd94f ] || exit 1
+approved_orchestration_sha256=703115ce4f79db502b32faa8a131d1ef6a27ebee5a0994a5c23ead2e8bdd95d4
 [ "$orchestration_sha256" = "$approved_orchestration_sha256" ] \
-    || { echo "soak orchestration does not match the checked-out commit" >&2; exit 1; }
+    || { echo "soak orchestration does not match the signed release" >&2; exit 1; }
 if ! grep -F -x -q "SOAK_COMMIT_SHA=$expected_commit" "$unit_env" \
     || ! grep -F -x -q "SOAK_BINARY_SHA256=$binary_sha256" "$unit_env" \
     || ! grep -F -x -q "SOAK_ORCHESTRATION_SHA256=$orchestration_sha256" "$unit_env" \

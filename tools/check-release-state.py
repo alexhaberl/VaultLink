@@ -17,6 +17,13 @@ SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 FINDING_ID = re.compile(r"^(CI|PERF|QUAL|REL|SEC)-[0-9]{3}$")
 
 
+def requires_soak(version: str) -> bool:
+    """Only historical releases through 0.7.2 carry a longevity receipt."""
+    if not SEMVER.fullmatch(version):
+        raise ValueError("invalid release version")
+    return tuple(map(int, version.split("."))) < (0, 7, 3)
+
+
 class DuplicateKeyError(ValueError):
     pass
 
@@ -88,7 +95,7 @@ def validate_state(state: dict[str, Any], errors: list[str]) -> tuple[str, str, 
         expected_status = "supported" if development == supported else "unreleased"
         require(releases.get(development, {}).get("status") == expected_status,
                 "development_version must identify an unreleased entry or the supported version", errors)
-    if isinstance(supported, str):
+    if isinstance(supported, str) and SEMVER.fullmatch(supported):
         current = releases.get(supported, {})
         require(current.get("status") == "supported",
                 "supported_version must identify the supported entry", errors)
@@ -109,10 +116,11 @@ def validate_state(state: dict[str, Any], errors: list[str]) -> tuple[str, str, 
             "vaultlink/release-candidate-preflight",
             "vaultlink/fuzz-600s-amd64",
             "vaultlink/fuzz-600s-arm64",
-            "vaultlink/72h-soak",
             "vaultlink/release-dry-run",
             "vaultlink/release-evidence-preflight",
         }
+        if requires_soak(supported):
+            required_contexts.add("vaultlink/72h-soak")
         # Historical immutable releases predate the NixOS target. The first
         # subsequent supported release must carry both new exact-commit gates.
         if tuple(map(int, supported.split("."))) > (0, 7, 1):
@@ -295,10 +303,16 @@ def validate_qualification(development: str, require_ready: bool, errors: list[s
             if status in {"closed", "accepted"}:
                 require(isinstance(evidence, list) and bool(evidence),
                         f"{status} finding lacks evidence: {finding_id}", errors)
+            if finding_id == "QUAL-006" and not requires_soak(development):
+                require(status == "accepted" and isinstance(evidence, list)
+                        and "docs/SOAK-RUNNER.md" in evidence,
+                        "soak retirement must be accepted with its policy as evidence", errors)
             if status == "open" and finding_id not in allowed_open:
                 open_findings.append(finding_id)
     require(categories == {"CI", "PERF", "QUAL", "REL", "SEC"},
             "qualification must cover CI, PERF, QUAL, REL, and SEC findings", errors)
+    if not requires_soak(development):
+        require("QUAL-006" in seen, "missing soak retirement decision", errors)
     require(seen == set(expected_order),
             "qualification finding set differs from the canonical manifest", errors)
     if isinstance(findings, list):
@@ -379,7 +393,12 @@ def validate_phase(args, development: str, errors: list[str]) -> frozenset[str]:
         evidence = load_release_evidence()
         performance_required = evidence.performance_required()
         retirement = None if performance_required else evidence.performance_policy()
-        resolved = frozenset({"QUAL-001", "QUAL-006"} if performance_required else {"QUAL-006"})
+        historical = requires_soak(development)
+        if phase == "soak" and not historical:
+            raise ValueError("soak qualification ended after 0.7.2")
+        resolved = frozenset({"QUAL-006"} if historical else set())
+        if performance_required:
+            resolved |= frozenset({"QUAL-001"})
         # 0.7.2 PERF-001 describes measured soak results, which cannot exist
         # before the soak. Keep it open in the source ledger and defer it only
         # while starting the exact candidate. The evidence and tag phases still
@@ -403,7 +422,7 @@ def validate_phase(args, development: str, errors: list[str]) -> frozenset[str]:
             api = evidence.GitHub(__import__("os").environ.get("GITHUB_REPOSITORY", ""))
             evidence.verify_candidate(api, args.expected_commit, args.expected_packages_run_id)
         soak_receipt = None
-        if phase in {"evidence", "tag"}:
+        if historical and phase in {"evidence", "tag"}:
             api = evidence.GitHub(__import__("os").environ.get("GITHUB_REPOSITORY", ""))
             with tempfile.TemporaryDirectory() as temporary:
                 soak_receipt = evidence.verify_soak(api, args.expected_commit, args.expected_binary_sha256,
@@ -419,11 +438,12 @@ def validate_phase(args, development: str, errors: list[str]) -> frozenset[str]:
                 "performance_retirement": retirement,
                 "soak_receipt": soak_receipt,
                 "resolved_findings": (["QUAL-001"] if performance_required else [])
-                    + (["QUAL-006"] if phase != "soak" else [])
+                    + (["QUAL-006"] if historical and phase != "soak" else [])
                     + (["PERF-001"] if soak_metrics_finding and phase in {"evidence", "tag"} else []),
                 "deferred_findings": (["PERF-001", "QUAL-006"] if soak_metrics_finding else ["QUAL-006"])
                     if phase == "soak" else [],
-                "accepted_findings": [] if performance_required else ["QUAL-001"],
+                "accepted_findings": ([] if performance_required else ["QUAL-001"])
+                    + ([] if historical else ["QUAL-006"]),
             }
         return resolved | (deferred if phase == "soak" else frozenset())
     except (OSError, ValueError, KeyError) as error:

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "release_version": "0.7.3",
+  "release_status": "unreleased",
+  "updated_at": "2026-12-13",
+  "allowed_statuses": [
+    "open",
+    "closed",
+    "accepted"
+  ],
+  "findings": [
+    {
+      "id": "QUAL-001",
+      "title": "Comparative performance test retirement",
+      "status": "accepted",
+      "evidence": [
+        "release/performance/policy.json",
+        "release/performance/README.md"
+      ]
+    },
+    {
+      "id": "REL-001",
+      "title": "0.7.3 version and release procedure",
+      "status": "closed",
+      "evidence": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "CHANGELOG.md",
+        "docs/RELEASE-CHECKLIST-0.7.3.md"
+      ]
+    },
+    {
+      "id": "CI-001",
+      "title": "Reviewed package images and VM locks",
+      "status": "closed",
+      "evidence": [
+        "release/preparation-0.7.3.md",
+        "release/package-targets.json",
+        "deploy/docker/qemu-runner-image.lock"
+      ]
+    },
+    {
+      "id": "SEC-001",
+      "title": "Lockfile, TLS and credential compatibility review",
+      "status": "closed",
+      "evidence": [
+        "release/preparation-0.7.3.md",
+        "THREAT_MODEL.md",
+        "src/webauthn.rs",
+        "src/server/tls_acceptor.rs",
+        "deploy/docker/webauthn-upgrade-smoke.py"
+      ]
+    },
+    {
+      "id": "PERF-001",
+      "title": "Native latency and QEMU functional load requirements",
+      "status": "closed",
+      "evidence": [
+        ".github/workflows/packages.yml",
+        "tools/package-native-load-smoke.sh",
+        "tools/distro-vm-runtime-smoke.sh",
+        "docs/GITHUB-HOSTED-RUNNERS.md"
+      ]
+    },
+    {
+      "id": "QUAL-006",
+      "title": "Retirement of the dedicated 72-hour soak from 0.7.3",
+      "status": "accepted",
+      "evidence": [
+        "docs/SOAK-RUNNER.md",
+        "THREAT_MODEL.md",
+        ".github/workflows/release.yml"
+      ]
+    }
+  ]
+}

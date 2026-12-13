@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.7.3 — 2026-12-13
+
+### Security and compatibility
+
+- Update bundled SQLite via `rusqlite` 0.41.1 and `libsqlite3-sys` 0.39.1,
+  Rustls to 0.23.48, rustls-webpki to 0.103.17, and the Serde stack to
+  `serde` 1.0.230 and `serde_json` 1.0.157. Drop Askama's unused TOML
+  configuration parser and replace yanked dependency versions.
+- Upgrade the pinned WebAuthn implementation to 0.4.0+spec-3 with
+  Curve25519-Dalek 5.1.0, RSA 0.10.0 and crypto-bigint 0.7.12. Remove the
+  remaining audit exceptions for [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html)
+  and [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+  CI and release audits deny warnings with an empty ignore list.
+- Prefer X25519MLKEM768 for compatible standalone TLS clients. Preserve
+  conventional key exchange, certificate reloads, handshake deadlines and
+  ACME TLS-ALPN-01 validation with the new axum-server integration.
+- Accept browser WebAuthn responses and preserve existing passkeys and
+  signature counters. Keep the v1 SQLite credential format readable by
+  0.7.2 and restrict registration and stored keys to ES256, ES384 and Ed25519.
+- Replace Chrono with `time` and pin the corresponding rustls-acme source.
+  Preserve RFC 3339 API timestamps, SQLite text ordering and schema 12.
+  Back up the database, keyring, configuration and files together before upgrading.
+
+### Reliability and testing
+
+- Recover share summaries after an interrupted cache refresh. Consolidate
+  raw preview range headers and expand coverage for preview boundaries, ZIP
+  directories, corrupt schemas, ACME startup and database errors.
+- Improve cancellation and cleanup of concurrent metadata load clients.
+  Add regression tests for passkey upgrades and rollback, request handling,
+  package recovery and minimum module coverage.
+- Tighten OCI manifest comparisons and bind publication to verified native
+  binaries, artifact digests and the effective successful job attempts.
+  Track architecture failures independently across retries. Exercise Docker
+  Engine, rootless Docker and Kubernetes on both native architectures.
+- Narrow Nix package inputs, reuse the Nix store and force fresh guest checks.
+  Test upgrades from the signed 0.7.2 source and recovery on both architectures.
+
+### Builds, documentation and release policy
+
+- Move to Rust 1.100.1, refresh all nine native builders and Debian snapshot
+  locks, and update Cargo, Nix overlay and GitHub Actions dependencies.
+  Bound APT retries, improve runner shutdown diagnostics and align sanitizer
+  settings for fuzz coverage.
+- Refresh deployment, package verification, update and rollback guides.
+  Preserve verification of historical collector runs even when a later
+  successful collection changed the recorded status URL.
+- Retire the dedicated [72-hour soak](docs/SOAK-RUNNER.md) from this release.
+  All nine native package tests keep strict latency checks. The nine QEMU
+  guests retain full workloads with diagnostic timing. Multi-day memory
+  growth and strict full-load latency are no longer qualified.
+- Check all unsigned release inputs against the preflights. Audit the frozen
+  lockfile against fresh RustSec data during evidence preflight and again
+  immediately before publication.
+
+[All changes since v0.7.2](https://github.com/alexhaberl/VaultLink/compare/v0.7.2...v0.7.3)
+· [Release checklist](docs/RELEASE-CHECKLIST-0.7.3.md)
+
 ## 0.7.2 — 2026-10-05
 
 [Published release](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.2),

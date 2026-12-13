@@ -8,10 +8,10 @@ it does not postpone the test to another release.
 
 ## Release behavior
 
-Candidate, soak, final evidence and tag phases do not require a baseline lock,
+Candidate, final evidence and tag phases do not require a baseline lock,
 five baseline/candidate measurements, a `vaultlink/performance` status or a
 performance receipt for these versions. The supported-release manifest lists
-the eleven remaining release gates and rejects a comparative performance gate
+the version-specific release gates and rejects a comparative performance gate
 as an extra entry. No baseline or measured comparative pass is fabricated.
 
 QUAL-001 records the accepted retirement decision. Effective qualification
@@ -26,12 +26,11 @@ the exact package binary:
 - Native amd64/arm64 CI, both full fuzz campaigns and all nine native packages.
 - Package reproducibility, all nine full-system VM gates and candidate preflight.
 - Existing native/VM load, admission, latency, RSS, integrity and transfer checks.
-- A fresh security audit before soak start, the complete 72-hour soak, and
-  final evidence/tag verification, including the fresh publication audit.
+- Fresh security audits at evidence preflight and immediately before publication.
 
-See the [0.7.1 release checklist](../../docs/RELEASE-CHECKLIST-0.7.1.md) and
-[soak-runner procedure](../../docs/SOAK-RUNNER.md). Removing the comparison does
-not replace or shorten the 72-hour soak.
+A separate [decision on 2026-12-13](../../docs/SOAK-RUNNER.md) retired the
+dedicated 72-hour test starting with 0.7.3. Earlier releases keep their
+original qualification requirements and recorded evidence.
 
 ## Historical tools and records
 

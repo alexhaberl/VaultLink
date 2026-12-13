@@ -92,7 +92,7 @@ jobs:
             ${{ runner.temp }}/vaultlink-fuzz-corpus/
           if-no-files-found: ignore
           retention-days: 30
-      # Retain the existing status contexts consumed by release and soak. The
+      # Retain the existing status contexts consumed by release. The
       # 900-second campaign exceeds their historical 600-second minimum.
       - name: Publish exact-commit native fuzz gate
         if: always()

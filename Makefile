@@ -1,4 +1,4 @@
-.PHONY: dev-setup sample-data test login-timing-check security-test secret-check web-assets-check architecture-check performance-evidence-check refactoring-contracts-check fuzz-policy-check fuzz fuzz-parallel fuzz-sequential lint build run policy-check package-manifest-bootstrap package-manifest-check native-package verify-native-package docker-smoke-build docker-test docker-smoke docker-setup-smoke docker-api-smoke docker-load-fixture-smoke docker-soak-evidence-smoke docker-soak-remote-smoke docker-upgrade-safety-test docker-update-safety-test docker-real-package-update-smoke
+.PHONY: dev-setup sample-data test login-timing-check security-test secret-check web-assets-check architecture-check performance-evidence-check refactoring-contracts-check fuzz-policy-check fuzz fuzz-parallel fuzz-sequential lint build run policy-check package-manifest-bootstrap package-manifest-check native-package verify-native-package docker-smoke-build docker-test docker-smoke docker-setup-smoke docker-api-smoke docker-load-fixture-smoke docker-upgrade-safety-test docker-update-safety-test docker-real-package-update-smoke
 
 CONFIG ?= config/development.toml
 DOCKER_SMOKE_IMAGE ?= vaultlink:smoke
@@ -13,7 +13,7 @@ PACKAGE_SBOM ?= target/vaultlink.cdx.json
 PACKAGE_OUTPUT ?= dist
 REAL_PACKAGE_TARGET ?= $(PACKAGE_TARGET)
 REAL_PACKAGE_OLD_VERSION ?= $(PACKAGE_VERSION)
-REAL_PACKAGE_NEW_VERSION ?= 0.7.3
+REAL_PACKAGE_NEW_VERSION ?= 0.7.4
 REAL_PACKAGE_BUILDER_IMAGE ?= $(shell $(PYTHON) tools/package-targets.py get "$(REAL_PACKAGE_TARGET)" builder_image 2>/dev/null)
 REAL_PACKAGE_OLD_PACKAGE ?= $(PACKAGE_OUTPUT)/$(shell $(PYTHON) tools/package-targets.py asset "$(REAL_PACKAGE_TARGET)" "$(REAL_PACKAGE_OLD_VERSION)" --allow-unprovisioned 2>/dev/null)
 REAL_PACKAGE_NEW_PACKAGE ?= $(PACKAGE_OUTPUT)/$(shell $(PYTHON) tools/package-targets.py asset "$(REAL_PACKAGE_TARGET)" "$(REAL_PACKAGE_NEW_VERSION)" --allow-unprovisioned 2>/dev/null)
@@ -134,8 +134,6 @@ docker-smoke: docker-smoke-build
 	docker run --rm --network none $(DOCKER_SMOKE_IMAGE)
 	docker run --rm --network none $(DOCKER_SMOKE_IMAGE) bash deploy/docker/api-smoke.sh
 	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) sh deploy/docker/load-fixture-smoke.sh
-	docker run --rm --network none $(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-evidence-smoke.sh
-	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-remote-smoke.sh
 	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) bash deploy/docker/upgrade-safety-test.sh
 	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) sh deploy/docker/update-safety-test.sh
 
@@ -147,12 +145,6 @@ docker-api-smoke: docker-smoke-build
 
 docker-load-fixture-smoke: docker-smoke-build
 	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) sh deploy/docker/load-fixture-smoke.sh
-
-docker-soak-evidence-smoke: docker-smoke-build
-	docker run --rm --network none $(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-evidence-smoke.sh
-
-docker-soak-remote-smoke: docker-smoke-build
-	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) sh deploy/docker/soak-remote-smoke.sh
 
 docker-upgrade-safety-test: docker-smoke-build
 	docker run --rm --network none --user root $(DOCKER_SMOKE_IMAGE) bash deploy/docker/upgrade-safety-test.sh

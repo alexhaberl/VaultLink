@@ -92,11 +92,10 @@ def check(root: Path = ROOT) -> None:
     require(coverage, 'test "$conclusion" = success', "coverage must reject unsuccessful producers")
     require(coverage, 'test "$repository" = "$GITHUB_REPOSITORY"', "coverage must reject foreign producers")
     require(coverage, 'test "$branch" = main', "coverage must reject PR and branch producers")
-    for path in ("release.yml", "soak-start.yml"):
-        text = (root / ".github/workflows" / path).read_text()
-        for architecture in ("amd64", "arm64"):
-            require(text, f"validate_gate vaultlink/fuzz-600s-{architecture} .github/workflows/fuzz.yml",
-                    "release and soak must retain both existing exact-commit fuzz gates")
+    text = (root / ".github/workflows" / "release.yml").read_text()
+    for architecture in ("amd64", "arm64"):
+        require(text, f"validate_gate vaultlink/fuzz-600s-{architecture} .github/workflows/fuzz.yml",
+                "release must retain both existing exact-commit fuzz gates")
 
 
 if __name__ == "__main__":

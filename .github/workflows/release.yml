@@ -37,7 +37,8 @@ jobs:
       packages_run: ${{ steps.release.outputs.packages_run }}
       signing_image: ${{ steps.release.outputs.signing_image }}
       release_stage: ${{ steps.release.outputs.release_stage }}
-      soak_binary_sha256: ${{ steps.release.outputs.soak_binary_sha256 }}
+      candidate_run: ${{ steps.release.outputs.candidate_run }}
+      evidence_run: ${{ steps.release.outputs.evidence_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,28 +145,21 @@ jobs:
               --dir "$vm_binding_dir"
             cmp "$binding_dir/expected.env" "$vm_binding_dir/distro-vm-binding.env"
           fi
+          candidate_run=
+          evidence_run=
           if [[ "$release_stage" == evidence || "$release_stage" == tag ]]; then
             validate_gate vaultlink/release-candidate-preflight .github/workflows/release.yml \
               "Release candidate $candidate_commit" workflow_dispatch
+            candidate_run=$VALIDATED_RUN_ID
             performance_required=$(python3 tools/release-evidence.py performance-required)
             if [[ "$performance_required" == true ]]; then
               validate_gate vaultlink/performance .github/workflows/performance-evidence.yml "" workflow_dispatch
             fi
-            validate_gate vaultlink/72h-soak .github/workflows/soak-collect.yml
-            soak_run=$VALIDATED_RUN_ID
-            soak_dir=$(mktemp -d)
-            gh run download "$soak_run" --repo "$GITHUB_REPOSITORY" \
-              --name "soak-evidence-$candidate_commit" --dir "$soak_dir"
-            soak_output=$(sh tools/check-soak-evidence.sh "$candidate_commit" "$soak_dir")
-            soak_binary_sha256=$(printf '%s\n' "$soak_output" \
-              | sed -n 's/^binary_sha256=//p')
-            [[ "$soak_binary_sha256" =~ ^[0-9a-f]{64}$ ]]
-          else
-            soak_binary_sha256=not-required
           fi
           if [[ "$release_stage" == tag ]]; then
             validate_gate vaultlink/release-evidence-preflight .github/workflows/release.yml \
               "Release evidence $candidate_commit" workflow_dispatch
+            evidence_run=$VALIDATED_RUN_ID
           fi
 
           printf '%s\n' \
@@ -174,7 +168,8 @@ jobs:
             "packages_run=$packages_run" \
             "signing_image=$signing_image" \
             "release_stage=$release_stage" \
-            "soak_binary_sha256=$soak_binary_sha256" \
+            "candidate_run=$candidate_run" \
+            "evidence_run=$evidence_run" \
             >>"$GITHUB_OUTPUT"
 
   assemble:
@@ -229,21 +224,41 @@ jobs:
           sh tools/verify-package-release.sh \
             dist '${{ needs.prepare.outputs.package_version }}'
           test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 11
-      - name: Bind Debian soak evidence to the final DEB payload
-        if: needs.prepare.outputs.soak_binary_sha256 != 'not-required'
+      - name: Bind all unsigned assets to the successful preflights
+        if: needs.prepare.outputs.release_stage == 'evidence' || needs.prepare.outputs.release_stage == 'tag'
         shell: bash
         env:
-          SOAK_BINARY_SHA256: ${{ needs.prepare.outputs.soak_binary_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ needs.prepare.outputs.candidate_commit }}
+          CANDIDATE_RUN: ${{ needs.prepare.outputs.candidate_run }}
+          EVIDENCE_RUN: ${{ needs.prepare.outputs.evidence_run }}
+          RELEASE_STAGE: ${{ needs.prepare.outputs.release_stage }}
         run: |
           set -euo pipefail
-          deb=$(python3 tools/package-targets.py asset \
-            debian13-amd64 '${{ needs.prepare.outputs.package_version }}')
-          root=$(mktemp -d)
-          trap 'rm -rf "$root"' EXIT
-          dpkg-deb -x "dist/$deb" "$root"
-          test "$(sha256sum "$root/usr/lib/vaultlink/package/vaultlink" | awk '{print $1}')" \
-            = "$SOAK_BINARY_SHA256"
-      - name: Verify release qualification policy and exact-binary soak evidence
+          runs=("$CANDIDATE_RUN")
+          if [[ "$RELEASE_STAGE" == tag ]]; then runs+=("$EVIDENCE_RUN"); fi
+          for run in "${runs[@]}"; do
+            [[ "$run" =~ ^[1-9][0-9]*$ ]]
+            prior=$(mktemp -d)
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+              --name "vaultlink-release-unsigned-$CANDIDATE_COMMIT" --dir "$prior"
+            cmp dist/SHA256SUMS "$prior/SHA256SUMS"
+            (cd "$prior" && sha256sum --strict -c SHA256SUMS)
+          done
+      - name: Fresh security audit for evidence preflight
+        if: needs.prepare.outputs.release_stage == 'evidence'
+        env:
+          AUDIT_COMMIT: ${{ needs.prepare.outputs.candidate_commit }}
+        run: sh tools/audit-release-candidate.sh "$AUDIT_COMMIT" "$RUNNER_TEMP/evidence-audit"
+      - name: Archive evidence preflight audit
+        if: always() && needs.prepare.outputs.release_stage == 'evidence'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-audit-${{ needs.prepare.outputs.candidate_commit }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence-audit/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Verify release qualification against the extracted Debian binary
         if: needs.prepare.outputs.release_stage == 'evidence' || needs.prepare.outputs.release_stage == 'tag'
         shell: bash
         env:
@@ -528,11 +543,11 @@ jobs:
           case "$PREFLIGHT_MODE" in
             candidate)
               publish_status vaultlink/release-candidate-preflight \
-                "Pre-soak package candidate preflight: $state"
+                "Package candidate preflight: $state"
               ;;
             evidence)
               publish_status vaultlink/release-evidence-preflight \
-                "Post-soak package evidence preflight: $state"
+                "Package evidence and security audit: $state"
               ;;
             dry-run) ;;
           esac

@@ -421,6 +421,36 @@ class ReleaseEvidenceTests(unittest.TestCase):
                     self.assertTrue(errors)
                     self.assertIsNone(args.effective_qualification)
 
+    def test_future_releases_require_candidate_but_no_soak_or_comparative_result(self):
+        args = argparse.Namespace(phase="candidate", require_ready=False, expected_commit=COMMIT,
+            expected_binary_sha256=EXPECTED["binary_sha256"], expected_packages_run_id=123,
+            performance_receipt=None, output=Path("effective.json"))
+        for version in ("0.7.3", "0.7.10", "0.8.0", "1.0.0"):
+            for phase in ("candidate", "evidence", "tag", "soak"):
+                args.phase = phase
+                errors = []
+                with self.subTest(version=version, phase=phase), \
+                        patch.object(STATE, "load_release_evidence", return_value=EVIDENCE), \
+                        patch.object(EVIDENCE, "verify_candidate") as candidate, \
+                        patch.object(EVIDENCE, "verify_soak") as soak, \
+                        patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO}):
+                    self.assertFalse(STATE.validate_phase(args, version, errors))
+                    self.assertEqual(bool(errors), phase == "soak", errors)
+                    soak.assert_not_called()
+                    if phase in {"candidate", "soak"}:
+                        candidate.assert_not_called()
+                        continue
+                    candidate.assert_called_once()
+                    receipt = args.effective_qualification
+                    self.assertIsNone(receipt["soak_receipt"])
+                    self.assertEqual(receipt["accepted_findings"], ["QUAL-001", "QUAL-006"])
+                    self.assertEqual(receipt["resolved_findings"], [])
+                    self.assertEqual(receipt["deferred_findings"], [])
+                    candidate.side_effect = EVIDENCE.EvidenceError("missing package run")
+                    STATE.validate_phase(args, version, errors)
+                    self.assertTrue(errors)
+                    self.assertIsNone(args.effective_qualification)
+
     def test_candidate_verification_rejects_a_different_packages_run(self):
         from unittest.mock import Mock
         api = Mock()

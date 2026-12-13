@@ -313,7 +313,7 @@ verify_install
 
 runtime_smoke_status=0
 sh /tmp/distro-vm-runtime-smoke.sh \
-    "$target_id" /tmp/vaultlink-vm-evidence "$acceleration" \
+    "$target_id" /tmp/vaultlink-vm-evidence "$acceleration" "$version" \
     || runtime_smoke_status=$?
 if [ -n "$package_manager_quiescence_evidence" ]; then
     install -o root -g root -m 0644 \

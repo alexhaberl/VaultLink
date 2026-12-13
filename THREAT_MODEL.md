@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Last reviewed | 2026-10-05 (0.7.2 publication evidence review; source review on 2026-10-01) |
-| Review baseline | Published source at `eef652c9d5bb6e7f9420a5a915a01458a54dd94f`; preparatory source reviews remain below |
-| Applies to | Supported 0.7.2 native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
+| Last reviewed | 2026-12-13 (0.7.3 candidate review) |
+| Review baseline | 0.7.3 preparation on `e81fbd86b26d365a19bb7fb6d6ec06da19956cac` |
+| Applies to | 0.7.3 candidate native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
 | Companion documents | [Security policy](SECURITY.md), [0.7.2 release checklist](docs/RELEASE-CHECKLIST-0.7.2.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
 | Release state | [`release/release-state.json`](release/release-state.json): 0.7.2 supported (published 2026-10-05), 0.7.1, 0.7.0 and 0.6.0 superseded, 0.5.0 withdrawn |
 
@@ -13,6 +13,22 @@ Docker, Kubernetes, and OCI publication. It records design and source controls;
 the completed fresh audits, architecture gates, package/VM evidence, 72-hour
 soak and public OCI proof are linked in the [0.7.2 checklist](docs/RELEASE-CHECKLIST-0.7.2.md)
 and [publication receipt](release/publication-0.7.2.json).
+
+## 0.7.3 security review
+
+The new standalone TLS acceptor uses the hybrid group when advertised,
+keeps the existing handshake timeout and separates ACME validation from
+application traffic. The WebAuthn upgrade preserves the v1 credential
+format and its algorithm allowlist. Check registration, counter updates,
+authentication and rollback with the previous package. Timestamp handling
+retains schema 12, UTC ordering and API representations. The 0.7.2 upload,
+proxy and OCI residual conditions still apply.
+
+The maintainer accepts the [retirement of multi-day qualification](docs/SOAK-RUNNER.md).
+Slow memory growth or intermittent failures can escape shorter tests and
+full-load p95 is diagnostic. Native strict latency, QEMU integrity, memory
+and recovery checks, signed asset verification and two fresh audits remain
+mandatory. The staging SSH bridge has no role in release authorization.
 
 ## Purpose
 
@@ -181,7 +197,7 @@ requires an explicit threat-model review.
 | INV-10 | Reviewed WebAuthn timing exceptions remain confined to public-key verification; RSA credentials remain unreachable | exact dependency/source policy, frozen-candidate checks, no RS256 advertising, persistence/authentication regression tests |
 | INV-11 | Every release builder and guest is the exact reviewed digest declared for that target or the workflow fails before protected work | `release/package-targets.json`, image-refresh workflow, manifest validation, and supply-chain policy |
 | INV-12 | Pull-request and non-publish jobs never receive signing secrets or release write authority, and cannot choose the environment that does | public-and-tag-only GitHub-hosted `publish` job, protected `release-signing` environment, direct GitHub variable lookup, job-scoped permissions |
-| INV-13 | All 21 signed assets correspond to the exact approved commit and complete native package/reproducibility/VM evidence | release workflow gates, global checksums, all-target SBOM bundle, soak evidence, exact tag-to-`main` equality |
+| INV-13 | All 21 signed assets correspond to the exact approved commit and complete native package/reproducibility/VM evidence | release workflow gates, global checksums, all-target SBOM bundle, matching preflight checksums, exact tag-to-`main` equality |
 | INV-14 | Missing Minisign material, target image provisioning, matrix evidence, release evidence, or immutable-release policy proof blocks publication | fail-closed aggregate gates, admin-read pre-publication checks, and unchecked release checklist gates |
 | INV-15 | A package update cannot silently mix package database, candidate, active binary, or runtime state versions | root-only staged inputs and pinned Minisign key, exact install marker, signed new and old packages, offline dependency preflight and transaction, canonical frozen backup sources, authenticated package reinstall, preserved updater-config identity, post-recovery parity checks, and a root package/runtime `ExecStartPre` guard with bounded restart attempts before every service start |
 | INV-16 | A service token authorizes only redacted monitoring reads and no credential-bearing or mutating route | strict single-header/mixed-auth parser, fixed `monitoring:read` scope, dedicated redacted SQL/DTOs, negative route inventory, response/log/diagnostics redaction tests |
@@ -249,7 +265,7 @@ test evidence against which each case is reviewed.
 | TM-SC-03 | A public contributor or compromised non-publish job reaches signing secrets, the release-policy token, or release write authority | Public visibility is not release authorization; release has no pull-request trigger, publish requires public visibility plus an authorized `v*` tag, and only the protected `release-signing` job receives job-scoped `contents: write`, signing secrets, and the repository-scoped read-only Administration token | GitHub configuration and authorized maintainers remain trusted. Reassess repository visibility, tag rules, environment protection, secret scope, or publication permissions. |
 | TM-SC-04 | A compromised build job selects a malicious publish container | Publish resolves its image directly from the GitHub-managed repository variable, not another job's output; the image is digest-pinned and verified against the checked-in lock | A repository administrator can change the variable and is inside the release-authorization boundary. Reassess variable administration or environment protections. |
 | TM-SC-05 | A runner, builder, QEMU harness, or guest tampers with a target package or its evidence before signing | Native per-target artifacts, twice-clean bit identity, package lint/allowlists, commit-bound QEMU base/package locks verified against the running harness, isolated full guests, internal hashes, exact-commit aggregate gates, and draft re-download verification | A coordinated compromise of evidence producers, the reviewed harness itself, GHCR, or the GitHub control plane remains outside the guaranteed boundary. Reassess artifact/evidence independence. |
-| TM-SC-06 | A stale, unreviewed, or partial commit is released | Annotated tag must equal current `origin/main`; candidate, reproducibility, soak, and release evidence are commit-bound; publication is tag-only | Maintainer and GitHub tag controls remain trusted. Any post-soak commit invalidates evidence. |
+| TM-SC-06 | A stale, unreviewed, or partial commit is released | Annotated tag must equal current `origin/main`; candidate, reproducibility, load, and release evidence are commit-bound; publication is tag-only | Maintainer and GitHub tag controls remain trusted. Any subsequent commit invalidates evidence. |
 | TM-SC-07 | Missing builder, public key, private key, password, or immutable-release policy proof causes an unsafe fallback | `UNPROVISIONED`, empty/mismatched variables, missing `release/minisign.pub`, absent signing/policy secrets, a disabled immutable-release setting, or invalid evidence all fail closed before publication | The Administration token is repository-scoped and read-only; this intentionally blocks release readiness until explicit provisioning, with no fallback. |
 | TM-SC-08 | A forged, redirected, downgraded, cross-distro, wrong-architecture, malformed, or power-interrupted package update gains root execution, serves mixed code, or prevents recovery | Fixed official GitHub path, HTTPS-only redirects, stable strict SemVer, root-only `mktemp` staging, pinned root-owned Minisign key, direct package signatures, signed global checksums, exact marker/OS/package-database binding, bounded safe package inspection, exact DEB dependency preflight and fail-closed configure-only continuation, signed Arch install/remove wrappers, exact payload version, verified old-package download, offline package-manager transaction, preserved `update.conf` presence and inode, complete restore, final version parity, and a fail-closed package/runtime guard with bounded restarts before every service start | GitHub availability and retention, the release signing key, host root, CA trust, native package manager, and installed updater remain trusted. A power loss is fail-closed but may require operator recovery from retained evidence. Key rotation is manual. Reassess repository ownership, asset retention/naming, package formats, signing, updater privileges, or release hosting. |
 | TM-SC-09 | A maintainer script, unexpected package path, dependency, mode, package-manager hook, or systemd unit expands host authority | Format-specific linter, common positive allowlist, offline lifecycle smokes, no-autostart assertion, exact file inventory, signed Arch transaction wrappers, real update-unit/package-manager VM probes, exact bounded/ambient transaction capabilities with `NoNewPrivileges=true`, an inspected zero-capability `vaultlink` child, and an SELinux-enforcing Fedora guest | The root updater intentionally needs `ProtectSystem=false` and six capabilities across native package-manager execs; all usable capabilities are dropped at the candidate UID boundary, unrelated sandboxing remains enabled, transactions have 90-minute start and 30-minute stop ceilings, and signed allowlists plus parity checks are the write boundary. Native package-manager behavior and distribution policy remain trusted. Reassess every package layout, scriptlet, dependency, service unit, capability, hook, or sandbox change. |
@@ -261,7 +277,7 @@ test evidence against which each case is reviewed.
 | ID | Abuse case | Controls | Residual risk and review trigger |
 | --- | --- | --- | --- |
 | TM-OPS-01 | Slow, parallel, or expensive requests exhaust the service | Layered connection/stream/upload/Argon2/ZIP/search/preview limits, request deadlines, body bounds, per-peer budgets; the 0.7.2 mTLS pre-handshake cap of 192 admits the required 150-client full-load burst while remaining below the 256-connection active cap | The higher handshake budget increases unauthenticated CPU exposure. The mTLS handshake default remains 10 seconds; an explicitly configured 10–180-second value above 10 is accepted only on loopback for the isolated TCG gate. A local peer can hold a handshake slot longer when that exception is enabled. Volumetric attacks and shared upstream exhaustion require proxy/network controls. Reassess handshake failures and CPU pressure during the final load profile. |
-| TM-OPS-02 | Repeated process or package/runtime parity failure resets local defenses or makes the service unavailable | systemd hardening/restart policy, root package/runtime start guard, `StartLimitIntervalSec=1h`, `StartLimitBurst=3`, fail-closed startup, soak restart gate, upstream rate limits | VaultLink is single-process and its rate-limit counters are not persistent. A remotely triggerable restart is a security defect requiring immediate review. Mixed package state remains unavailable until trusted operator recovery. |
+| TM-OPS-02 | Repeated process or package/runtime parity failure resets local defenses or makes the service unavailable | systemd hardening/restart policy, root package/runtime start guard, `StartLimitIntervalSec=1h`, `StartLimitBurst=3`, fail-closed startup, guest process checks, upstream rate limits | VaultLink is single-process and its rate-limit counters are not persistent. A remotely triggerable restart is a security defect requiring immediate review. Mixed package state remains unavailable until trusted operator recovery. |
 | TM-OPS-03 | Host service privileges are used to attack the system | Dedicated user, empty capability set by default, restrictive systemd sandbox, narrow standalone capability override | Host root is privileged by design; GitHub-hosted CI isolation and the GitHub control plane remain trusted separately. Reassess service-unit overrides. |
 | TM-OPS-04 | Operational privacy settings create misleading forensic expectations | Client-IP audit is opt-in, purge is constrained and audited, client IPs never mirror to journald | Privacy-preserving defaults reduce correlation. Operators must choose and document their lawful forensic requirements. |
 | TM-OPS-05 | A container or pod starts against an absent mount, exposes setup or health to the network, or shares writable state with another instance | Distinct private state/storage mounts, mount identity checks, loopback-only setup exposure in Docker, separate local health listener, unprivileged UID, no capabilities and read-only root; Kubernetes uses one replica, `Recreate`, local PVs and explicit readiness | Docker daemon and Kubernetes node administrators can read or replace mounted state. `ReadWriteOnce` is not a single-process lock; pod scheduling, ingress, PV source and backup pairing require operator checks. |
@@ -325,14 +341,11 @@ this document alone:
   native architecture/rootless/Kubernetes smokes, and the separate public OCI
   digest/binary proof when those workflows succeed for the exact candidate;
 - exact-commit nine-target package reproducibility, full-system VM, per-target
-  load, staging, hardware-FIDO2, SMB, and Debian 72-hour soak gates in
-  `docs/RELEASE-CHECKLIST-0.7.2.md`.
+  load and upgrade evidence in `docs/RELEASE-CHECKLIST-0.7.3.md`.
 
-The preparatory 2026-10-01 Cargo.lock audit is recorded in
-`release/preparation-0.7.2.md`. Exact-commit release gates and the separate
-pre-soak, collection, and pre-publication audits succeeded for the published commit. Passing individual
-CI jobs does not close unchecked release checklist items or accept a candidate
-residual condition.
+The [preparation audit](release/preparation-0.7.3.md) precedes final
+qualification. A successful evidence audit cannot replace the audit
+immediately before publication.
 
 ## Review record
 

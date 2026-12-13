@@ -225,7 +225,7 @@ jobs:
         run: |
           shellcheck tools/run-with-runner-diagnostics.sh
           python3 tools/test-runner-diagnostics.py
-      - name: Setup, API, root-helper, soak, upgrade, rollback, and signed-update smokes
+      - name: Setup, API, root-helper, upgrade, rollback, and signed-update smokes
         shell: bash
         env:
           RUNNER_DIAGNOSTICS_TRACE_SIGNALS: "1"

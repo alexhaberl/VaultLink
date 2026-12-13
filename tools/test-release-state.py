@@ -145,7 +145,7 @@ def test_lifecycle() -> None:
 
     assert errors(published) == []
 
-    # Retirement persists across future versions, while all eleven remaining
+    # Retirement persists across future versions, while all remaining
     # release gates are still required and no comparative pass is recorded.
     patched = copy.deepcopy(published)
     previous = patched["supported_version"]
@@ -154,21 +154,21 @@ def test_lifecycle() -> None:
     current["version"] = patched_version
     current["tag"] = f"v{patched_version}"
     current["required_commit_gates"] = [
-        gate for gate in current["required_commit_gates"] if gate["context"] != "vaultlink/performance"
+        gate for gate in current["required_commit_gates"] if gate["context"] not in {"vaultlink/performance", "vaultlink/72h-soak"}
     ]
-    current["required_commit_gates"].extend({
-        "context": f"vaultlink/nixos-{architecture}", "state": "success",
-        "run_url": "https://github.com/example/VaultLink/actions/runs/1",
-    } for architecture in ("amd64", "arm64"))
-    current["required_commit_gates"].extend({
-        "context": f"vaultlink/docker-{architecture}", "state": "success",
-        "run_url": "https://github.com/example/VaultLink/actions/runs/1",
-    } for architecture in ("amd64", "arm64"))
     patched["development_version"] = patched["supported_version"] = patched_version
     for item in patched["releases"]:
         if item.get("superseded_by") == previous:
             item["superseded_by"] = patched_version
     assert errors(patched) == []
+    assert len(current["required_commit_gates"]) == 14
+    unexpected_soak = copy.deepcopy(patched)
+    entry(unexpected_soak)["required_commit_gates"].append({
+        "context": "vaultlink/72h-soak", "state": "success",
+        "run_url": "https://github.com/example/VaultLink/actions/runs/1",
+    })
+    assert any("gate set is incomplete" in error for error in errors(unexpected_soak))
+    assert MODULE.requires_soak("0.7.2") and not MODULE.requires_soak("0.7.3")
     missing_nixos = copy.deepcopy(patched)
     entry(missing_nixos)["required_commit_gates"] = [
         gate for gate in entry(missing_nixos)["required_commit_gates"]
