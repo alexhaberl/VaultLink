@@ -69,7 +69,7 @@ Retain historical signed packages for authenticated rollback; never replace
 
 VaultLink uses a pinned `webauthn_rp 0.4.0+spec-3` source revision with a patch for
 stable `rsa 0.10.0`. Its P-256 and P-384 dependencies resolve to
-`crypto-bigint 0.7.11`. These versions fix `RUSTSEC-2023-0071` and
+`crypto-bigint 0.7.12`. These versions fix `RUSTSEC-2023-0071` and
 `RUSTSEC-2026-0387`, respectively. Native CI and the frozen-candidate audit
 deny warnings and apply an empty advisory ignore list.
 
