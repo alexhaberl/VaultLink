@@ -1,6 +1,6 @@
 # Container setup and production listener
 
-This describes setup and listener behavior in the supported **0.7.3** container
+This describes setup and listener behavior in the supported **0.7.4** container
 implementation. For production installation, use the published, digest-pinned
 GHCR image and follow the [Docker Engine](DOCKER.md),
 [rootless Docker](DOCKER-ROOTLESS.md) or [Kubernetes](KUBERNETES.md) guide.

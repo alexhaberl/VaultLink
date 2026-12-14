@@ -3,16 +3,16 @@
 The official rootless variant runs both the Docker daemon and the VaultLink
 container as unprivileged users. Use the signed release tag, its immutable GHCR
 index digest, and `deploy/docker/compose.rootless.yaml` from that tag. The
-published 0.7.3 release includes this image and passed native rootless gates.
+published 0.7.4 release includes this image and passed native rootless gates.
 
-Verified `v0.7.3` multiarch index (Linux amd64 and arm64):
+Verified `v0.7.4` multiarch index (Linux amd64 and arm64):
 
 ```text
-ghcr.io/alexhaberl/vaultlink@sha256:e9f5bfdb176fb265a8b5c6883f2a2349cf5d13fb46e6c3486a38c1cb317e8fce
+ghcr.io/alexhaberl/vaultlink@sha256:196229032d6d18e2788a6e7e449ce3b9179796d1452260a383cc3ed3c4ad8306
 ```
 
 Public pulls, binary identities and runtime tests for both architectures are
-recorded in [the publication receipt](../release/publication-0.7.3.json).
+recorded in [the publication receipt](../release/publication-0.7.4.json).
 
 ## Host and storage
 
