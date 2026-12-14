@@ -2,7 +2,7 @@
 
 The repository flake provides VaultLink for `x86_64-linux` and `aarch64-linux`.
 Use a reviewed, signed VaultLink release tag and retain the exact revision in
-your host's `flake.lock`. The signed `v0.7.3` release includes this target
+your host's `flake.lock`. The signed `v0.7.4` release includes this target
 and passed both native architecture build and VM gates. Use that tag rather
 than an unqualified later checkout of `main`.
 

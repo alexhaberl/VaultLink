@@ -4,12 +4,12 @@ VaultLink shares files from an existing Linux storage mount through download and
 upload links. Manage files in the web interface and let recipients open their
 links in a browser. Storage can be local or an existing SMB share.
 
-Status: `0.7.4` is unreleased development. The currently supported release is `v0.7.3`.
+Status: The currently supported release is `v0.7.4`.
 See the [changelog](CHANGELOG.md) and [release status](release/release-state.json).
-Published on **2026-12-13** after native, package, VM, NixOS, Docker and fuzz
-qualification. Versions 0.7.2, 0.7.1, 0.7.0 and 0.6.0 are superseded and unsupported.
+Published on **2026-12-14** after native, package, VM, NixOS, Docker and fuzz
+qualification. Versions 0.7.3, 0.7.2, 0.7.1, 0.7.0 and 0.6.0 are superseded and unsupported.
 
-**Upgrade to 0.7.3** for updated TLS, SQLite and WebAuthn dependencies.
+**Upgrade to 0.7.4** to restore inline PDF previews in the file manager and public shares.
 Existing passkeys and database schema 12 remain compatible. Follow the
 [backup and upgrade guide](docs/UPGRADE-ROLLBACK.md).
 
@@ -38,7 +38,7 @@ Existing passkeys and database schema 12 remain compatible. Follow the
   built-in TLS, including Let's Encrypt.
 
 These features, monitoring endpoints, service tokens, and GUI update controls
-are available in the supported 0.7.3 release.
+are available in the supported 0.7.4 release.
 
 ## Installation
 
@@ -60,7 +60,7 @@ The following steps install native DEB, RPM or Arch packages. For NixOS and
 container deployments, follow the corresponding guide in the table.
 
 1. The matching packages are recorded in the
-   [published 0.7.3 release](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.3).
+   [published 0.7.4 release](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.4).
 2. Follow the [verification and installation instructions](docs/INSTALLATION.md#native-package-deployment)
    to verify both the signature and signed checksum before installing.
 3. Prepare the [storage mount and HTTPS configuration](docs/CONFIGURATION.md).
@@ -76,14 +76,14 @@ supported in-place upgrade path; see the [release history](CHANGELOG.md).
 
 For a local development preview, follow the [container setup guide](docs/CONTAINER-SETUP.md).
 Its smoke image includes build tools and is intended for development and testing.
-VaultLink 0.7.3 also supports [Docker Engine](docs/DOCKER.md),
+VaultLink 0.7.4 also supports [Docker Engine](docs/DOCKER.md),
 [rootless Docker](docs/DOCKER-ROOTLESS.md) and
 [Kubernetes](docs/KUBERNETES.md) deployments using one GHCR image for Linux
 amd64 and arm64. Docker Desktop on Windows remains
 a development preview. Pin the published GHCR index digest recorded in
-[the publication receipt](release/publication-0.7.3.json).
+[the publication receipt](release/publication-0.7.4.json).
 
-The signed 0.7.3 tag includes a [NixOS 26.05 deployment guide](docs/NIXOS.md)
+The signed 0.7.4 tag includes a [NixOS 26.05 deployment guide](docs/NIXOS.md)
 and repository flake for amd64 and arm64, qualified by native build and VM gates.
 
 ## Configuration and operation
@@ -148,19 +148,22 @@ make run
 | [Kubernetes deployment](docs/KUBERNETES.md) | Single pod, local persistent volumes, probes and recovery |
 | [Threat model](THREAT_MODEL.md) | Trust boundaries, security invariants, and accepted risks |
 
-The API, internals and configuration references describe 0.7.3. Use the
+The API, internals and configuration references describe 0.7.4. Use the
 configuration examples included in its signed package. The deployment
 guides above include the image digest verified after publication. For
 older installations, consult the matching tagged documentation and the
 [upgrade guide](docs/UPGRADE-ROLLBACK.md).
 
-The supported 0.7.3 release uses database schema 12. The superseded 0.6.0 release
+The supported 0.7.4 release uses database schema 12. The superseded 0.6.0 release
 used schema 6. See [data and persistence](docs/INTERNALS.md#data-and-persistence)
 for migration details. Release evidence is linked from
 [release/release-state.json](release/release-state.json), including the supported
 release checklist and the frozen candidate qualification ledger.
 
 ## Troubleshooting
+
+If the PDF viewer opens but stays blank, follow the
+[PDF preview checks](docs/UPGRADE-ROLLBACK.md#verify-the-pdf-fix-after-updating-from-073).
 
 - Startup refused: verify config mode, HTTPS URL, loopback/trusted proxies, PEM/ACME settings, and the storage mount identity.
 - Built-in ACME fails: DNS must point to the server, VaultLink must terminate port 443 itself, and Nginx/Caddy must not be in front.

@@ -7,7 +7,7 @@ operational requirements, advisory exceptions, and vulnerability reporting.
 
 ## Supported versions
 
-Release line: `0.7.4` is unreleased development. The currently supported release is `0.7.3`.
+Release line: The currently supported release is `0.7.4`.
 Its supported deployment targets are:
 
 - Native packages for Debian 13 and Ubuntu 24.04/26.04 LTS on amd64/arm64,
@@ -19,7 +19,7 @@ Its supported deployment targets are:
   and [Kubernetes 1.36](docs/KUBERNETES.md) on Linux amd64/arm64 through the
   published, digest-pinned GHCR image and the matching deployment guides.
 
-Versions `0.7.2`, `0.7.1`, `0.7.0` and `0.6.0` are superseded and no longer supported.
+Versions `0.7.3`, `0.7.2`, `0.7.1`, `0.7.0` and `0.6.0` are superseded and no longer supported.
 The withdrawn `v0.5.0` archive remains unsupported. Unlisted native OS versions,
 native packages for derivatives, Arch Linux ARM, later rolling Arch snapshots,
 archive installs, and native Windows/macOS hosts are unsupported. Docker Desktop
@@ -33,8 +33,8 @@ lifecycle state and immutable release evidence.
 [VaultLink 0.7.1](https://github.com/alexhaberl/VaultLink/releases/tag/v0.7.1)
 was published on 2026-09-22 from qualified commit
 `efdbea07d0e77f9bd89cbde7fd1a706055739e36`. Its immutable native packages
-include rustls 0.23.45 and rustls-webpki 0.103.15. Both 0.7.2 and 0.7.3
-retain this fix. Install 0.7.3 for new deployments and upgrade existing
+include rustls 0.23.45 and rustls-webpki 0.103.15. Versions 0.7.2 through 0.7.4
+retain this fix. Install 0.7.4 for new deployments and upgrade existing
 native installations on supported platforms.
 
 The immutable 0.7.0 packages were built at `0af4612bd3c32a995b19de4cd19ca05ac4fd4855`
@@ -46,7 +46,7 @@ covers rustls 0.23.13 through 0.23.44 accepting TLS 1.3 handshake messages
 across encryption-level boundaries. The upstream description does not establish
 a denial-of-service or authentication bypass in VaultLink.
 
-The updater now discovers 0.7.3 through GitHub's latest stable release.
+The updater now discovers 0.7.4 through GitHub's latest stable release.
 For an existing 0.7.1 IP-only proxy configuration, first follow the
 [one-time authenticated proxy migration](docs/PROXY-MIGRATION-071.md).
 Follow the [verified native-package upgrade](docs/UPGRADE-ROLLBACK.md);
@@ -59,7 +59,7 @@ Retain historical signed packages for authenticated rollback; never replace
 - GitHub Actions are pinned to full commit SHAs, while build containers and external Dockerfile frontends are pinned to SHA-256 multiarch manifest digests. Human-readable versions remain beside the pins and dependency updates are reviewed.
 - Rust toolchains and CI-installed Cargo tools use exact versions. `tools/check-supply-chain-policy.sh` rejects mutable workflow and Dockerfile-frontend references, frontend overrides, remote `curl | sh`, and missing Docker build-context exclusions.
 - Push and pull-request CI audits the shared workspace `Cargo.lock`, compiles every fuzz target, replays curated inputs and runs a 30-second campaign per target, and runs setup, API, package, signed-update, upgrade, and rollback Docker smokes without external runtime networking. Weekly/manual native fuzz campaigns reuse validated main-branch corpora and retain logs, minimized inputs, and crash evidence; separate source-coverage reports describe the exercised production paths.
-- Native CI and daily audits check dependencies. From 0.7.3, the evidence preflight and final publication each audit the committed lockfile against newly fetched RustSec data. Findings, warnings and audit errors block release. After a dependency fix, repeat qualification for the new commit. See the [release checklist](docs/RELEASE-CHECKLIST-0.7.3.md).
+- Native CI and daily audits check dependencies. From 0.7.3, the evidence preflight and final publication each audit the committed lockfile against newly fetched RustSec data. Findings, warnings and audit errors block release. After a dependency fix, repeat qualification for the new commit. See the [release checklist](docs/RELEASE-CHECKLIST-0.7.4.md).
 - Native CI runs checksum-pinned Gitleaks 8.30.1 over the complete fetched Git history with redacted output, recursive decoding, and archive inspection. `.gitleaksignore` contains only two commit-bound findings for the public RFC 6238 Appendix B TOTP test vector.
 - Local `.env`, root `config.toml`, and SQLite files are excluded from the Docker context; the smoke image copies only build inputs and deploy tests explicitly.
 - Release builds forbid Rust `unsafe` code outside test configurations. `make login-timing-check` runs the ignored known-user/unknown-user login timing diagnostic on an otherwise idle release host and reports median and p95 values; it deliberately has no noisy CI timing threshold, so authentication timing changes require reproduced measurements and review.
