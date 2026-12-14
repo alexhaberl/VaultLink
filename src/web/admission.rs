@@ -11,7 +11,7 @@ struct ValidatedClientIp(Option<IpAddr>);
 
 use axum::{
     body::{Body, Bytes, HttpBody},
-    extract::{ConnectInfo, Request, State},
+    extract::{ConnectInfo, MatchedPath, Request, State},
     http::{header, HeaderValue, Method, StatusCode, Uri},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -658,20 +658,62 @@ pub(super) async fn audit_client_ip_context(
     with_audit_client_ip(client_ip, next.run(req)).await
 }
 
+macro_rules! content_security_policy {
+    ($ancestors:literal) => {
+        HeaderValue::from_static(concat!(
+            "default-src 'self'; style-src 'self'; script-src 'self'; ",
+            "object-src 'none'; base-uri 'none'; frame-ancestors ",
+            $ancestors,
+            "; form-action 'self'"
+        ))
+    };
+}
+
 pub(super) async fn security_headers(
     State(state): State<AdmissionRouteState>,
     req: Request,
     next: Next,
 ) -> Response {
     let asset_response = req.uri().path().starts_with("/assets/");
+    let raw_preview = matches!(req.method(), &Method::GET | &Method::HEAD)
+        && matches!(
+            req.extensions()
+                .get::<MatchedPath>()
+                .map(MatchedPath::as_str),
+            Some(
+                "/admin/preview/raw"
+                    | "/v/{token}/preview/raw"
+                    | "/api/v2/public/shares/{token}/preview/raw"
+            )
+        );
     let mut response = next.run(req).await;
+    // Only the PDF bytes are loaded in an iframe. Keep the surrounding page,
+    // errors and ordinary PDF downloads protected against all framing.
+    let inline_pdf = raw_preview
+        && matches!(
+            response.status(),
+            StatusCode::OK | StatusCode::PARTIAL_CONTENT
+        )
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|v| v == "application/pdf")
+        && response
+            .headers()
+            .get(header::CONTENT_DISPOSITION)
+            .is_some_and(|v| v.as_bytes().starts_with(b"inline;"));
+    let (csp, frame_options) = if inline_pdf {
+        (content_security_policy!("'self'"), "SAMEORIGIN")
+    } else {
+        (content_security_policy!("'none'"), "DENY")
+    };
     let h = response.headers_mut();
-    h.insert("content-security-policy",HeaderValue::from_static("default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"));
+    h.insert("content-security-policy", csp);
     h.insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
     );
-    h.insert("x-frame-options", HeaderValue::from_static("DENY"));
+    h.insert("x-frame-options", HeaderValue::from_static(frame_options));
     h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
     h.insert(
         "permissions-policy",

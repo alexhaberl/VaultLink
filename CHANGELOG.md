@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.4 — 2026-12-14
+
+### PDF previews
+
+- Fix blank PDF previews in the file manager and public shares. The browser
+  can now embed inline PDF responses from the same origin, including byte
+  ranges. Pages, downloads, errors and other preview types still deny
+  framing. No configuration change or database migration is required.
+
+### Dependencies
+
+- Update Rustls to 0.23.49 and select the existing AWS-LC provider explicitly
+  for proxy mTLS validation and serving. Keep the pinned rustls-acme source.
+- Update find-msvc-tools, keccak, mio, socket2, tracing-attributes and
+  tracing-core to their reviewed patch releases.
+
 ## 0.7.3 — 2026-12-13
 
 ### Security and compatibility

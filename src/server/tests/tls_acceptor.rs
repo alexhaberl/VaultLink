@@ -37,10 +37,13 @@ fn fixture() -> (Arc<ServerConfig>, rustls::RootCertStore) {
     let certificate =
         CertificateDer::from_pem_slice(&std::fs::read(certificate_path).unwrap()).unwrap();
     let key = PrivateKeyDer::from_pem_slice(&std::fs::read(key_path).unwrap()).unwrap();
-    let mut tls = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![certificate.clone()], key)
-        .unwrap();
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![certificate.clone()], key)
+            .unwrap();
     tls.alpn_protocols = vec![b"http/1.1".to_vec()];
     let mut roots = rustls::RootCertStore::empty();
     roots.add(certificate).unwrap();

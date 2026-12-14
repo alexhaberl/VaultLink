@@ -1,9 +1,15 @@
 {
   "schema_version": 1,
-  "development_version": "0.7.3",
+  "development_version": "0.7.4",
   "supported_version": "0.7.3",
   "expected_package_assets": 9,
   "releases": [
+    {
+      "version": "0.7.4",
+      "status": "unreleased",
+      "checklist": "docs/RELEASE-CHECKLIST-0.7.4.md",
+      "qualification": "release/qualification-0.7.4.json"
+    },
     {
       "version": "0.7.3",
       "status": "supported",
