@@ -41,11 +41,17 @@ fn validate_proxy_mtls_files(tls: &Tls, ca_file: &Path) -> Result<(), ConfigErro
             .add(certificate)
             .map_err(|error| ConfigError::Invalid(error.to_string()))?;
     }
-    rustls::server::WebPkiClientVerifier::builder(std::sync::Arc::new(roots))
-        .build()
-        .map_err(|error| ConfigError::Invalid(error.to_string()))?;
-    rustls::ServerConfig::builder()
-        .with_no_client_auth()
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+        std::sync::Arc::new(roots),
+        provider.clone(),
+    )
+    .build()
+    .map_err(|error| ConfigError::Invalid(error.to_string()))?;
+    rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| ConfigError::Invalid(error.to_string()))?
+        .with_client_cert_verifier(verifier)
         .with_single_cert(certificates, key)
         .map_err(|error| ConfigError::Invalid(error.to_string()))?;
     Ok(())

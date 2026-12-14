@@ -2,7 +2,7 @@
 """Exercise persisted passkeys with two Linux VaultLink binaries in one container.
 
 Run as an unprivileged user in a Linux container with Python 3.10+ and OpenSSL 3.
-Pass the executable extracted from the verified v0.7.2 package and the candidate
+Pass the executable extracted from the verified previous package and the candidate
 executable. The test uses loopback HTTP and creates its own SQLite database.
 """
 

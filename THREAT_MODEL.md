@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Last reviewed | 2026-12-13 (0.7.3 publication review) |
+| Last reviewed | 2026-12-14 (0.7.4 candidate review) |
 | Review baseline | 0.7.3 signed release at `b854c5b65be78880ef90a907cd5be072bb49becf` |
 | Applies to | 0.7.3 native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
 | Companion documents | [Security policy](SECURITY.md), [0.7.3 release checklist](docs/RELEASE-CHECKLIST-0.7.3.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
@@ -12,6 +12,22 @@ The [publication receipt](release/publication-0.7.3.json) records the
 signed tag, native packages, fresh audits and public container verification.
 The [0.7.2 receipt](release/publication-0.7.2.json) retains the final historical
 72-hour soak measurements.
+
+## 0.7.4 security review
+
+Only successful inline PDF responses on the three matched raw preview
+routes allow same-origin ancestors. This includes partial responses to
+range requests. Cross-origin framing stays blocked by both CSP and
+`X-Frame-Options`. Other responses retain the default framing denial.
+The [regression tests](src/web/tests/bug_regressions.rs) distinguish the
+PDF bytes from the preview page, errors, images and downloads. Rendering
+untrusted documents still relies on the browser's PDF viewer.
+
+Configuration validation and the mTLS listener use Rustls 0.23.49 with
+the same explicit AWS-LC provider and default protocol versions. The
+listener still requires a trusted client certificate and checks the
+configured fingerprints. ACME issuance, passkey storage and schema 12
+remain unchanged.
 
 ## 0.7.3 security review
 

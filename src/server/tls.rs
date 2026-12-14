@@ -156,10 +156,16 @@ async fn load_proxy_mtls_config(
         for certificate in ca_certificates {
             roots.add(certificate).map_err(io::Error::other)?;
         }
-        let verifier = rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
-            .build()
-            .map_err(io::Error::other)?;
-        let config = rustls::ServerConfig::builder()
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+            Arc::new(roots),
+            provider.clone(),
+        )
+        .build()
+        .map_err(io::Error::other)?;
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(io::Error::other)?
             .with_client_cert_verifier(Arc::new(PinnedProxyClientVerifier {
                 inner: verifier,
                 fingerprints: allowed,

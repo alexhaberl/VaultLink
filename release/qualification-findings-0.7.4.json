@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "release_version": "0.7.4",
+  "findings": [
+    {
+      "id": "QUAL-001",
+      "title": "Comparative performance test retirement"
+    },
+    {
+      "id": "REL-001",
+      "title": "0.7.4 version and release procedure"
+    },
+    {
+      "id": "CI-001",
+      "title": "Reviewed package images and VM locks"
+    },
+    {
+      "id": "SEC-001",
+      "title": "PDF framing, TLS and credential compatibility review"
+    },
+    {
+      "id": "PERF-001",
+      "title": "Native latency and QEMU functional load requirements"
+    },
+    {
+      "id": "QUAL-006",
+      "title": "Retirement of the dedicated 72-hour soak from 0.7.3"
+    }
+  ]
+}

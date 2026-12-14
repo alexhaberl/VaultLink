@@ -4,7 +4,7 @@ VaultLink shares files from an existing Linux storage mount through download and
 upload links. Manage files in the web interface and let recipients open their
 links in a browser. Storage can be local or an existing SMB share.
 
-Status: The currently supported release is `v0.7.3`.
+Status: `0.7.4` is unreleased development. The currently supported release is `v0.7.3`.
 See the [changelog](CHANGELOG.md) and [release status](release/release-state.json).
 Published on **2026-12-13** after native, package, VM, NixOS, Docker and fuzz
 qualification. Versions 0.7.2, 0.7.1, 0.7.0 and 0.6.0 are superseded and unsupported.

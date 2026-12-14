@@ -45,20 +45,20 @@ than repeat target lists in workflow YAML.
 The Arch snapshot is the manifest's `snapshot_date`, **2026-08-25** for
 VaultLink 0.7.3. It is independent of the release publication date.
 
-The manifest defines the following assets for 0.7.3. Use the
+The manifest defines the following assets for the 0.7.4 candidate. Use the
 [installation guide](INSTALLATION.md) for the currently supported packages.
 
 | Target | Release asset |
 | --- | --- |
-| Debian 13 amd64 | `vaultlink_0.7.3-1+deb13_amd64.deb` |
-| Debian 13 arm64 | `vaultlink_0.7.3-1+deb13_arm64.deb` |
-| Ubuntu 24.04 amd64 | `vaultlink_0.7.3-1+ubuntu24.04_amd64.deb` |
-| Ubuntu 24.04 arm64 | `vaultlink_0.7.3-1+ubuntu24.04_arm64.deb` |
-| Ubuntu 26.04 amd64 | `vaultlink_0.7.3-1+ubuntu26.04_amd64.deb` |
-| Ubuntu 26.04 arm64 | `vaultlink_0.7.3-1+ubuntu26.04_arm64.deb` |
-| Fedora 44 x86_64 | `vaultlink-0.7.3-1.fc44.x86_64.rpm` |
-| Fedora 44 aarch64 | `vaultlink-0.7.3-1.fc44.aarch64.rpm` |
-| Arch Linux x86_64 | `vaultlink-0.7.3-1-x86_64.pkg.tar.zst` |
+| Debian 13 amd64 | `vaultlink_0.7.4-1+deb13_amd64.deb` |
+| Debian 13 arm64 | `vaultlink_0.7.4-1+deb13_arm64.deb` |
+| Ubuntu 24.04 amd64 | `vaultlink_0.7.4-1+ubuntu24.04_amd64.deb` |
+| Ubuntu 24.04 arm64 | `vaultlink_0.7.4-1+ubuntu24.04_arm64.deb` |
+| Ubuntu 26.04 amd64 | `vaultlink_0.7.4-1+ubuntu26.04_amd64.deb` |
+| Ubuntu 26.04 arm64 | `vaultlink_0.7.4-1+ubuntu26.04_arm64.deb` |
+| Fedora 44 x86_64 | `vaultlink-0.7.4-1.fc44.x86_64.rpm` |
+| Fedora 44 aarch64 | `vaultlink-0.7.4-1.fc44.aarch64.rpm` |
+| Arch Linux x86_64 | `vaultlink-0.7.4-1-x86_64.pkg.tar.zst` |
 
 Each binary is compiled inside its target distribution on a native runner of
 the same CPU architecture. Arch Linux ARM, distributions derived from the

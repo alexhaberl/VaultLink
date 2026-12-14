@@ -12,6 +12,10 @@ authenticated rollback.
 `development_version` identifies the checkout; `supported_version` changes only
 after verification of the newly published immutable release.
 
+The [0.7.4 checklist](../docs/RELEASE-CHECKLIST-0.7.4.md) tracks the
+unreleased PDF preview fix, [source review](preparation-0.7.4.md) and
+[qualification ledger](qualification-0.7.4.json).
+
 ## Release gates from 0.7.3
 
 The [0.7.3 checklist](../docs/RELEASE-CHECKLIST-0.7.3.md) defines the first

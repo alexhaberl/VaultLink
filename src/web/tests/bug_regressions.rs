@@ -76,6 +76,141 @@ mod bug_regressions {
         request
     }
 
+    fn assert_preview_framing(response: &Response, embedded_pdf: bool) {
+        let h = response.headers();
+        let (xfo, ancestors) = if embedded_pdf {
+            assert_eq!(h[header::CONTENT_TYPE], "application/pdf");
+            assert!(h[header::CONTENT_DISPOSITION]
+                .as_bytes()
+                .starts_with(b"inline;"));
+            ("SAMEORIGIN", "frame-ancestors 'self'")
+        } else {
+            ("DENY", "frame-ancestors 'none'")
+        };
+        assert_eq!(h["x-frame-options"], xfo);
+        let csp = h["content-security-policy"].to_str().unwrap();
+        let rules: Vec<_> = csp.split(';').map(str::trim).collect();
+        assert!(rules.contains(&"object-src 'none'"));
+        assert_eq!(
+            rules
+                .into_iter()
+                .filter(|s| s.starts_with("frame-ancestors"))
+                .collect::<Vec<_>>(),
+            [ancestors]
+        );
+        assert_eq!(h["x-content-type-options"], "nosniff");
+        assert_eq!(h[header::CACHE_CONTROL], "no-store");
+    }
+
+    #[tokio::test]
+    async fn only_inline_pdf_preview_responses_allow_same_origin_frames() {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("docs")).unwrap();
+        std::fs::write(root.path().join("docs/file.pdf"), b"%PDF-1.7").unwrap();
+        std::fs::write(root.path().join("docs/file.png"), b"image").unwrap();
+        let state = test_state(root.path(), data.path());
+        session(&state);
+        share(&state, "media", "docs", Permission::DownloadOnly, false);
+        let app = router(state);
+        for base in ["/admin", "/v/media", "/api/v2/public/shares/media"] {
+            let admin = base == "/admin";
+            let dir = if admin { "docs/" } else { "" };
+            let send = |req| {
+                app.clone().oneshot(if admin {
+                    with_cookie(req, "vaultlink_session=bugs-session")
+                } else {
+                    req
+                })
+            };
+            for (file, tag) in [("file.png", "<img "), ("file.pdf", "<iframe ")] {
+                let uri = format!("{base}/preview?path={dir}{file}");
+                let page = send(request(Method::GET, &uri, "")).await.unwrap();
+                assert_eq!(page.status(), StatusCode::OK);
+                assert_preview_framing(&page, false);
+                let html = response_text(page).await;
+                let (_, media) = html.split_once(tag).expect("media preview element");
+                let (_, src) = media.split_once("src=\"").expect("preview source");
+                let (url, _) = src.split_once('"').unwrap();
+                // Askama uses the numeric HTML entity for the query separator.
+                let raw = url.replace("&#38;", "&").replace("&amp;", "&");
+                assert!(raw.starts_with(&format!("{base}/preview/raw?")));
+                for (method, range, status) in [
+                    (Method::GET, None, StatusCode::OK),
+                    (Method::HEAD, None, StatusCode::OK),
+                    (Method::GET, Some("bytes=0-3"), StatusCode::PARTIAL_CONTENT),
+                    (Method::HEAD, Some("bytes=0-3"), StatusCode::PARTIAL_CONTENT),
+                    (
+                        Method::GET,
+                        Some("bytes=100-"),
+                        StatusCode::RANGE_NOT_SATISFIABLE,
+                    ),
+                ] {
+                    let response = send(range_request(method, &raw, range)).await.unwrap();
+                    assert_eq!(response.status(), status, "{base} {file}");
+                    assert_preview_framing(&response, file == "file.pdf" && status.is_success());
+                    response_text(response).await;
+                }
+            }
+            let denied = format!("{base}/preview/raw?path={dir}file.pdf");
+            let response = app
+                .clone()
+                .oneshot(request(Method::GET, &denied, ""))
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                if admin {
+                    StatusCode::SEE_OTHER
+                } else {
+                    StatusCode::FORBIDDEN
+                }
+            );
+            assert_preview_framing(&response, false);
+            let download = if admin { "/admin/files" } else { base };
+            let uri = format!("{download}/download?path={dir}file.pdf");
+            let attachment = send(request(Method::GET, &uri, "")).await.unwrap();
+            assert_eq!(attachment.status(), StatusCode::OK);
+            assert_preview_framing(&attachment, false);
+            response_text(attachment).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn text_previews_render_escaped_content_without_frames() {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("docs")).unwrap();
+        let state = test_state(root.path(), data.path());
+        let extensions = [
+            "txt", "log", "md", "csv", "json", "toml", "yaml", "yml", "ini", "conf",
+        ];
+        state.mutate_runtime_for_test(|settings| {
+            settings.preview_extensions = extensions.map(String::from).to_vec();
+        });
+        session(&state);
+        share(&state, "text", "docs", Permission::DownloadOnly, false);
+        let app = router(state);
+        for extension in extensions {
+            let file = format!("file.{extension}");
+            std::fs::write(root.path().join("docs").join(&file), b"<b>test</b>").unwrap();
+            for base in ["/admin", "/v/text", "/api/v2/public/shares/text"] {
+                let dir = if base == "/admin" { "docs/" } else { "" };
+                let uri = format!("{base}/preview?path={dir}{file}");
+                let mut req = request(Method::GET, &uri, "");
+                if base == "/admin" {
+                    req = with_cookie(req, "vaultlink_session=bugs-session");
+                }
+                let response = app.clone().oneshot(req).await.unwrap();
+                assert_eq!(response.status(), StatusCode::OK);
+                assert_preview_framing(&response, false);
+                let html = response_text(response).await;
+                assert!(html.contains("<pre>&lt;b&gt;test&lt;/b&gt;</pre>"));
+                assert!(!html.contains("<iframe"));
+            }
+        }
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn password_rotation_between_authorization_and_transfer_is_rejected_on_every_surface() {
         for prefix in ["/v", "/api/v2/public/shares"] {
