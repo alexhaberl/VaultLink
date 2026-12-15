@@ -4,18 +4,18 @@ The signed-tag NixOS 26.05 flake uses a separate, guided upgrade and recovery
 procedure in the [NixOS guide](NIXOS.md#guided-upgrade-and-recovery). The
 native package updater below does not manage NixOS installations.
 
-VaultLink 0.7.3 supports upgrades only between native packages for the exact
+VaultLink 0.7.4 supports upgrades only between native packages for the exact
 same distribution, release, and architecture. There is no supported adoption,
 upgrade, or migration path from the withdrawn 0.5.0 archive installation. A
 markerless or mismatched installation fails closed before package files or
 runtime state are changed.
 
-Upgrading from 0.7.2 preserves schema 12, configuration and existing
+Upgrading from 0.7.3 preserves schema 12, configuration and existing
 passkeys. Back up the database, keyring, configuration and shared files
 as a consistent set. Verify passkey authentication and public share access
 after switching versions.
 
-The supported 0.7.3 binary creates schema 12 and migrates supported schemas
+The supported 0.7.4 binary creates schema 12 and migrates supported schemas
 1 through 11 forward in atomic `IMMEDIATE` transactions. Schema 11 adds
 per-directory upload counters, and schema 12 adds upload operation receipts.
 A failed step rolls back to the validated previous schema and migration history.
@@ -61,6 +61,24 @@ and retains the existing Minisign, backup, readiness and rollback checks.
 The confirmed version must still be the latest release when installation
 begins. Status is retained under `/var/lib/vaultlink-update-control`; failures
 can be diagnosed with `journalctl -u vaultlink-gui-update.service`.
+
+### Verify the PDF fix after updating from 0.7.3
+
+1. Make a [paired backup](#the-indivisible-runtime-backup) and pause transfers before
+   the service restart. Sign in with MFA and open **Settings → Updates**.
+2. Select **Check for updates**. Review the offered version and confirm
+   **Install update**. After reconnecting, check the installed version and
+   the completed job status.
+3. Open a small test PDF in the file manager. If you also use public
+   previews, try a separate test share with enough download quota.
+   Confirm that the viewer renders the document and accepts page changes.
+
+Version 0.7.4 keeps schema 12, the passkey format and the proxy configuration
+from 0.7.3. If the viewer stays blank, check the PDF preview setting and
+size limit, then inspect the [raw PDF response](API.md#inline-pdf-previews)
+in the browser's network panel. An extra frame restriction at the proxy
+can block the viewer. Preserve VaultLink's per-response policy and avoid
+globally relaxing framing protections. Keep share URLs and cookies private.
 
 ## Installation and package identity
 

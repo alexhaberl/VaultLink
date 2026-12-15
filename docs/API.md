@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-This reference describes the supported **0.7.3 release**.
+This reference describes the supported **0.7.4 release**.
 The superseded **0.7.1** release does not have the upload preparation and
 operation-ID routes or require preissued upload IDs. Monitoring and
 service-token routes are available since **0.7.0**, but not in **0.6.0**.
@@ -84,6 +84,20 @@ JSON errors have this envelope:
 ```json
 { "error": { "code": "forbidden", "message": "..." } }
 ```
+
+### Inline PDF previews
+
+VaultLink 0.7.4 lets the browser embed a PDF from the same origin. The
+preview page supplies the authorized URL for the file. The raw endpoints
+are `/admin/preview/raw`, `/v/:token/preview/raw` and
+`/api/v2/public/shares/:token/preview/raw`.
+
+The exception applies to successful `GET` and `HEAD` responses with status
+`200` or `206`, an inline disposition and `Content-Type: application/pdf`.
+These responses use `X-Frame-Options: SAMEORIGIN` and CSP
+`frame-ancestors 'self'`. The surrounding page, attachments, images and
+error responses retain `DENY` and `frame-ancestors 'none'`. Text previews
+such as INI and CSV render as escaped text in the page.
 
 ### Upload operation IDs (0.7.2 breaking change)
 

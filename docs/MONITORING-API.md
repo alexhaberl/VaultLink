@@ -1,6 +1,6 @@
 # Monitoring API
 
-This reference describes the supported **0.7.3** monitoring API. VaultLink
+This reference describes the supported **0.7.4** monitoring API. VaultLink
 exposes two read-only resources for local monitoring clients, available since
 **0.7.0**. These endpoints and service tokens are unavailable in **0.6.0**.
 The intended first client is the separate Home Assistant HACS integration;
@@ -36,7 +36,7 @@ minutes.
 ```json
 {
   "generated_at": "2026-10-06T12:00:00Z",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "shares": {
     "total": 10,
     "available": 6,

@@ -1,20 +1,20 @@
 # Docker Engine deployment (Linux amd64 and arm64)
 
-The supported container image is published for `v0.7.3`. Use the signed release
+The supported container image is published for `v0.7.4`. Use the signed release
 tag, its matching immutable GHCR image digest, and the Compose file from that
 same tag. The image is built natively for `linux/amd64` and `linux/arm64`; the
 release workflow publishes its multiarch index only after the signed, immutable
 native release is published. Do not deploy an image built from a development
 branch as a production release.
 
-Verified `v0.7.3` multiarch index (Linux amd64 and arm64):
+Verified `v0.7.4` multiarch index (Linux amd64 and arm64):
 
 ```text
-ghcr.io/alexhaberl/vaultlink@sha256:e9f5bfdb176fb265a8b5c6883f2a2349cf5d13fb46e6c3486a38c1cb317e8fce
+ghcr.io/alexhaberl/vaultlink@sha256:196229032d6d18e2788a6e7e449ce3b9179796d1452260a383cc3ed3c4ad8306
 ```
 
 Public pulls, binary identities and runtime tests for both architectures are
-recorded in [the publication receipt](../release/publication-0.7.3.json).
+recorded in [the publication receipt](../release/publication-0.7.4.json).
 
 ## Host storage
 
