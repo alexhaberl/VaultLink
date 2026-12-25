@@ -4,6 +4,7 @@ import csv
 import http.server
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 import tempfile
@@ -23,13 +24,22 @@ def function(name):
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     requests_by_client = {}
+    transfers = []
     hold_started = threading.Event()
     hold_release = threading.Event()
 
     def log_message(self, *_args):
         pass
 
+    def do_POST(self):
+        self.transfers.append((self.command, self.headers["X-Forwarded-For"], self.path))
+        self.send_response(201)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
+        if self.path.startswith("/partial"):
+            self.transfers.append((self.command, self.headers["X-Forwarded-For"], self.path))
         if self.path.startswith("/hold"):
             self.send_response(206)
             self.send_header("Content-Length", "1048576")
@@ -68,7 +78,7 @@ tls.wrap_server(server)
 thread = threading.Thread(target=server.serve_forever, daemon=True)
 thread.start()
 base = f"https://127.0.0.1:{server.server_port}"
-functions = "\n".join(function(name) for name in ("curl", "load_curl", "profile_curl", "persist_load_evidence"))
+functions = "\n".join(function(name) for name in ("curl", "curl_exec", "load_curl", "profile_curl", "persist_load_evidence"))
 
 try:
     with tempfile.TemporaryDirectory(prefix="vaultlink-load-diagnostics-") as temporary:
@@ -177,6 +187,64 @@ metadata_profile
             process.communicate()
 
         if sys.platform.startswith("linux"):
+            # Start both curl processes with the gate locked. Releasing the
+            # lock without the marker must never send a request. A partial
+            # range after release must still fail exactly once.
+            gate_script = "set -eu\n" + functions + "".join(function(name) for name in
+                ("initial_transfer", "transfers_ready", "release_transfer_gate")) + r'''
+work=$TEST_WORK
+prestart_transfers=true
+range_streams=1
+upload_clients=1
+profile_ready_timeout=5
+exec 9>"$work/transfer-gate"
+flock -x 9
+initial_transfer "$TEST_URL/partial/SECRET_TOKEN" 198.18.2.1 range 0 1 '%{http_code}' \
+    --noproxy '*' --max-time 5 --range 0-999 --output /dev/null >"$work/range" &
+range_pid=$!
+initial_transfer "$TEST_URL/registration/SECRET_TOKEN" 198.18.3.1 registration 0 1 '%{http_code}' \
+    --noproxy '*' --max-time 5 --request POST --output /dev/null >"$work/registration" &
+registration_pid=$!
+while ! transfers_ready; do sleep 0.01; done
+echo ready
+read -r action
+if [ "$action" = go ]; then : >"$work/profile-go"; fi
+release_transfer_gate
+range_status=0
+registration_status=0
+wait "$range_pid" || range_status=$?
+wait "$registration_pid" || registration_status=$?
+echo "$range_status $registration_status"
+'''
+            for action in ("abort", "go"):
+                Handler.transfers.clear()
+                work = root / action
+                work.mkdir()
+                with subprocess.Popen(["sh", "-c", gate_script], text=True,
+                        env={**os.environ, **tls_environment, "TEST_WORK": str(work), "TEST_URL": base},
+                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as gate:
+                    try:
+                        assert select.select([gate.stdout], [], [], 5)[0]
+                        assert gate.stdout.readline() == "ready\n"
+                        assert not Handler.transfers
+                        stdout, stderr = gate.communicate(action + "\n", timeout=10)
+                    finally:
+                        if gate.poll() is None:
+                            gate.kill()
+                assert gate.returncode == 0 and "SECRET" not in stdout + stderr, stderr
+                range_status, registration_status = map(int, stdout.split())
+                if action == "abort":
+                    assert range_status and registration_status and not Handler.transfers
+                else:
+                    assert range_status in (18, 56) and registration_status == 0, (stdout, stderr)
+                    assert (work / "registration").read_text() == "201"
+                    assert sorted(Handler.transfers) == [
+                        ("GET", "198.18.2.1", "/partial/SECRET_TOKEN"),
+                        ("POST", "198.18.3.1", "/registration/SECRET_TOKEN")]
+                    assert len(list(work.glob("transport-*.failure"))) == 1
+                for record in work.glob("transport-*.failure"):
+                    assert "SECRET" not in record.read_text()
+
             # An asynchronous shell function has a shell PID; terminating it
             # leaves its real Curl child connected. The holder must exec Curl.
             pid_file = root / "holder.pid"
