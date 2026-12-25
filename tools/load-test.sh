@@ -303,8 +303,13 @@ fi
 load_curl() {
     identity=$1
     shift
+    if [ -n "${transfer_ready_file:-}" ]; then
+        : >"$transfer_ready_file" || return 1
+        curl_exec --interface 127.0.0.1 --header "X-Forwarded-For: $identity" "$@"
+    fi
     curl --interface 127.0.0.1 --header "X-Forwarded-For: $identity" "$@"
 }
+transfer_ready_file=
 
 # Keep curl's numeric measurements even when it exits before the HTTP checks.
 # This runs inside each caller's command substitution; no request contents or
@@ -405,6 +410,9 @@ cleanup() {
     load_exit_status=$?
     trap - EXIT HUP INT TERM
     set +e
+    if [ "${prestart_transfers:-false}" = true ]; then
+        release_transfer_gate
+    fi
     stop_admission_holders
     # Release the bounded but multi-gigabyte transient payloads before writing
     # small failure evidence. This also keeps diagnostics available if TMPDIR
@@ -591,6 +599,7 @@ if [ -n "${LOAD_TEST_EVIDENCE_DIR:-}" ]; then
 fi
 
 wait_for_profile_go() {
+    [ "$prestart_transfers" = false ] || return 0
     attempts=0
     max_attempts=$((profile_ready_timeout * 20))
     while [ ! -e "$work/profile-go" ]; do
@@ -598,6 +607,44 @@ wait_for_profile_go() {
         [ "$attempts" -le "$max_attempts" ] || return 1
         sleep 0.05
     done
+}
+
+# Under TCG, start curl before releasing the 150 clients. Repeated sleep
+# processes during setup and a burst of 50 curl execs while the metadata
+# clients are negotiating mTLS compete for the same two emulated CPUs.
+# Only the first request of each transfer client goes through this barrier.
+initial_transfer() {
+    transfer_url=$1
+    shift
+    if [ "$prestart_transfers" = false ]; then
+        profile_curl "$@" "$transfer_url"
+        return
+    fi
+
+    # curl reads its only URL from the pipe. An aborted barrier, writer
+    # failure or timeout leaves it with no URL and curl fails closed. The
+    # URL is made solely of the validated loopback base, token and fixed path.
+    {
+        flock -s -w "$profile_ready_timeout" 8 &&
+            [ -f "$work/profile-go" ] &&
+            printf 'url = "%s"\n' "$transfer_url"
+    } 8<"$work/transfer-gate" | transfer_ready_file="$work/transfer-$2-$3.ready" profile_curl "$@" --config -
+}
+
+transfers_ready() {
+    [ "$prestart_transfers" = true ] || return 0
+    set -- "$work"/transfer-*.ready
+    [ "$#" -eq "$((range_streams + upload_clients))" ]
+}
+
+release_transfer_gate() {
+    if [ "$prestart_transfers" = true ]; then
+        # A shell can save a duplicate descriptor across function calls.
+        # Unlock explicitly instead of relying on the last close.
+        flock -u 9
+        exec 9>&-
+        prestart_transfers=false
+    fi
 }
 
 metadata_profile() {
@@ -674,14 +721,14 @@ download_profile() {
             wait_for_profile_go
             headers="$work/range-$download.headers"
             body="$work/range-$download.bin"
-            metrics=$(profile_curl "$identity" range "$download" 1 \
+            metrics=$(initial_transfer "$VAULTLINK_BASE_URL/v/$download_token/download" \
+                "$identity" range "$download" 1 \
                 '%{http_code},%{time_starttransfer},%{speed_download},%{time_total}' \
                 --connect-timeout "$connect_timeout" \
                 --max-time "$transfer_max_time" \
                 --range "0-$range_end" \
                 --dump-header "$headers" \
-                --output "$body" \
-                "$VAULTLINK_BASE_URL/v/$download_token/download")
+                --output "$body")
             status=${metrics%%,*}
             remaining_metrics=${metrics#*,}
             time_starttransfer=${remaining_metrics%%,*}
@@ -764,12 +811,12 @@ upload_profile() {
             wait_for_profile_go
             headers="$work/upload-$upload.headers"
             filename="load-$LOAD_NAMESPACE-$run_id-$upload.bin"
-            registration_status=$(profile_curl "$identity" registration "$upload" 1 '%{http_code}' \
+            registration_status=$(initial_transfer "$VAULTLINK_BASE_URL/v/$upload_token/upload/operations" \
+                "$identity" registration "$upload" 1 '%{http_code}' \
                 --connect-timeout "$connect_timeout" \
                 --max-time "$transfer_max_time" \
                 --request POST \
-                --output "$work/upload-$upload.operation.json" \
-                "$VAULTLINK_BASE_URL/v/$upload_token/upload/operations")
+                --output "$work/upload-$upload.operation.json")
             [ "$registration_status" = 201 ] || {
                 echo "upload client $upload: operation registration returned HTTP $registration_status" >&2
                 exit 1
@@ -869,6 +916,12 @@ rss_profile() {
 load_stage=parallel-profiles
 load_marker="$work/load-active"
 : >"$load_marker"
+prestart_transfers=false
+if [ "$load_profile:${LOAD_VM_ACCELERATION:-}" = full:tcg ]; then
+    exec 9>"$work/transfer-gate"
+    flock -x 9
+    prestart_transfers=true
+fi
 metadata_profile &
 metadata_pid=$!
 download_profile &
@@ -881,9 +934,11 @@ ready_attempts=0
 ready_max_attempts=$((profile_ready_timeout * 20))
 while [ ! -e "$work/metadata-ready" ] \
     || [ ! -e "$work/download-ready" ] \
-    || [ ! -e "$work/upload-ready" ]; do
+    || [ ! -e "$work/upload-ready" ] \
+    || ! transfers_ready; do
     ready_attempts=$((ready_attempts + 1))
     if [ "$ready_attempts" -gt "$ready_max_attempts" ] || [ -e "$work/metadata-failed" ]; then
+        release_transfer_gate
         kill "$metadata_pid" "$download_pid" "$upload_pid" 2>/dev/null || true
         rm -f "$load_marker"
         wait "$rss_pid" 2>/dev/null || true
@@ -893,6 +948,7 @@ while [ ! -e "$work/metadata-ready" ] \
     sleep 0.05
 done
 : >"$work/profile-go"
+release_transfer_gate
 metadata_status=0
 download_status=0
 upload_status=0
