@@ -38,7 +38,7 @@ memchr = "2"
 percent-encoding = "2"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 rand = "0.10"
-rpassword = "7"
+rpassword = "8"
 r2d2 = "0.8"
 r2d2_sqlite = "0.36"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
