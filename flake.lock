@@ -19,17 +19,17 @@
     "previous": {
       "flake": false,
       "locked": {
-        "lastModified": 1797189862,
-        "narHash": "sha256-vgueWq7imcaVjhEcyzJ+Uvd5UDBFYaeU+c4apiv3AA8=",
+        "lastModified": 1797276135,
+        "narHash": "sha256-Npf1vuWy87fwkhc5HbB+ZidFxUMJRr2BOKKnUUj824w=",
         "owner": "alexhaberl",
         "repo": "VaultLink",
-        "rev": "b854c5b65be78880ef90a907cd5be072bb49becf",
+        "rev": "1a70f6fcacc314dc12f6f066281c826260fbfa79",
         "type": "github"
       },
       "original": {
         "owner": "alexhaberl",
         "repo": "VaultLink",
-        "rev": "b854c5b65be78880ef90a907cd5be072bb49becf",
+        "rev": "1a70f6fcacc314dc12f6f066281c826260fbfa79",
         "type": "github"
       }
     },

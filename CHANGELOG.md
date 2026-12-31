@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.5 — 2027-01-01
+
+### Shutdown and storage
+
+- Let in-flight reverse proxy requests finish when VaultLink receives SIGTERM.
+  The application and health listeners now share a 25-second deadline.
+  Both Compose examples and the Kubernetes deployment allow 45 seconds for
+  shutdown. Apply the updated manifests to use the longer grace period.
+- Preserve existing mounts if CIFS setup cannot create its configuration
+  files. Setup removes only the files it created before the failure.
+
+### Dependencies and testing
+
+- Refresh the Debian runtime image and Rust dependencies, including Tokio,
+  UUID and rpassword. Pin and audit the dependency graphs of the build,
+  coverage, fuzz and security tools separately from VaultLink.
+- Test mTLS downloads during shutdown, TLS certificate replacement, update
+  recovery and CIFS setup. Use explicit certificate identifiers in the
+  OpenSSL test fixtures. Existing credentials and database formats are unchanged.
+
 ## 0.7.4 — 2026-12-14
 
 ### PDF previews

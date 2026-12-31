@@ -12,6 +12,11 @@ authenticated rollback.
 `development_version` identifies the checkout; `supported_version` changes only
 after verification of the newly published immutable release.
 
+The [0.7.5 checklist](../docs/RELEASE-CHECKLIST-0.7.5.md) tracks the
+candidate planned for 2027-01-01 UTC. The [preparation review](preparation-0.7.5.md)
+and [qualification ledger](qualification-0.7.5.json) record its build inputs
+and security review.
+
 ## Release gates from 0.7.3
 
 The [0.7.3 checklist](../docs/RELEASE-CHECKLIST-0.7.3.md) defines the first
