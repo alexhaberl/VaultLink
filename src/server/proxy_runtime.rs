@@ -348,11 +348,10 @@ mod proxy_socket_tests {
     async fn unix_acceptor_distinguishes_separate_process_uids() {
         use std::os::unix::process::CommandExt;
 
-        if rustix::process::geteuid().as_raw() != 0
-            || std::process::Command::new("python3")
-                .arg("--version")
-                .output()
-                .is_err()
+        if std::process::Command::new("python3")
+            .arg("--version")
+            .output()
+            .is_err()
         {
             return;
         }
@@ -362,23 +361,38 @@ mod proxy_socket_tests {
         let listener = tokio::net::UnixListener::bind(&path).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o777)).unwrap();
 
-        for (uid, allowed) in [(11002, true), (11003, false)] {
+        let current = rustix::process::geteuid().as_raw();
+        // Root can vary the peer identity. Unprivileged runners exercise the
+        // same real child connection against matching and mismatched lists.
+        let cases = if current == 0 {
+            [(11002, 11002, true), (11003, 11002, false)]
+        } else {
+            [(current, current, true), (current, 0, false)]
+        };
+        for (uid, permitted, allowed) in cases {
             let mut child = std::process::Command::new("python3");
             child.arg("-c").arg(
                 "import socket,sys,time; peer=socket.socket(socket.AF_UNIX); peer.connect(sys.argv[1]); time.sleep(0.2)",
             );
-            child.arg(&path).uid(uid).gid(uid);
+            child.arg(&path);
+            if current == 0 {
+                child.uid(uid).gid(uid);
+            }
             let mut child = child.spawn().unwrap();
             let (stream, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
                 .await
                 .unwrap()
                 .unwrap();
-            let accepted = UnixProxyAcceptor::new(vec![11002]).accept(stream, ()).await;
-            assert_eq!(
-                accepted.is_ok(),
-                allowed,
-                "unexpected authorization for UID {uid}"
-            );
+            let accepted = UnixProxyAcceptor::new(vec![permitted])
+                .accept(stream, ())
+                .await;
+            if allowed {
+                assert!(accepted.is_ok(), "expected authorization for UID {uid}");
+            } else {
+                assert!(
+                    matches!(accepted, Err(error) if error.kind() == io::ErrorKind::PermissionDenied)
+                );
+            }
             assert!(child.wait().unwrap().success());
         }
     }
