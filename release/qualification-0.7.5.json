@@ -21,7 +21,7 @@
     {
       "id": "REL-001",
       "title": "0.7.5 version and release procedure",
-      "status": "open",
+      "status": "closed",
       "evidence": [
         "Cargo.toml",
         "Cargo.lock",
@@ -32,7 +32,7 @@
     {
       "id": "CI-001",
       "title": "Reviewed package images and VM locks",
-      "status": "open",
+      "status": "closed",
       "evidence": [
         "release/preparation-0.7.5.md",
         "release/package-targets.json",
@@ -42,7 +42,7 @@
     {
       "id": "SEC-001",
       "title": "Proxy shutdown, CIFS rollback, dependency and credential compatibility review",
-      "status": "open",
+      "status": "closed",
       "evidence": [
         "release/preparation-0.7.5.md",
         "THREAT_MODEL.md",

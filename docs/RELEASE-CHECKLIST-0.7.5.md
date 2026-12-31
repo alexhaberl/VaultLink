@@ -7,11 +7,11 @@ See the [source review](../release/preparation-0.7.5.md) and
 
 ## Prepare and freeze
 
-- [ ] Review changes since 0.7.4, security assumptions, dependencies and the
+- [x] Review changes since 0.7.4, security assumptions, dependencies and the
   [retirement of the dedicated soak](SOAK-RUNNER.md).
-- [ ] Verify all nine refreshed builder inventories, OCI platforms, revision
+- [x] Verify all nine refreshed builder inventories, OCI platforms, revision
   labels, base images, retained guest and QEMU locks, and the signing image.
-- [ ] Verify upgrade and rollback using the published 0.7.4 Debian package,
+- [x] Verify upgrade and rollback using the published 0.7.4 Debian package,
   the same configuration, SQLite database, keyring and passkeys.
 - [ ] Merge the reviewed candidate and freeze the exact main commit until
   the public OCI index and both anonymous pull tests have been verified.
