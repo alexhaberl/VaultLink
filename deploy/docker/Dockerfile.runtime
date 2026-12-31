@@ -1,5 +1,5 @@
 # syntax=docker.io/docker/dockerfile:1.27.0@sha256:bde3983e9c939224420ddaf6b784cc30e09b035a4dea01f581230c50809f372e
-ARG BUILDER_IMAGE=ghcr.io/alexhaberl/vaultlink-package-builder-debian13@sha256:d527a162ae1b6864fa30efde881ad95d6171456ac7d06952c2a8fc926e511660
+ARG BUILDER_IMAGE=ghcr.io/alexhaberl/vaultlink-package-builder-debian13@sha256:1dc998c6ef910b9f5eb1126aae386316b6c7cd453b0b2d39051e566783ddc06d
 ARG RUNTIME_IMAGE=docker.io/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 FROM ${BUILDER_IMAGE} AS builder
