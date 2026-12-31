@@ -180,31 +180,51 @@ fn provision(
     let credential_body = credential_file(options, password);
     let mount_unit = render_mount_unit(&options.source, uid, gid);
     let drop_in = render_service_drop_in();
-    let mut created_files = Vec::new();
-    let result = (|| {
-        write_new_file(
-            Path::new(CREDENTIAL_PATH),
-            credential_body.as_bytes(),
-            0o600,
-        )?;
-        created_files.push(PathBuf::from(CREDENTIAL_PATH));
-        write_new_file(Path::new(MOUNT_UNIT_PATH), mount_unit.as_bytes(), 0o644)?;
-        created_files.push(PathBuf::from(MOUNT_UNIT_PATH));
-        write_new_file(Path::new(SERVICE_DROP_IN_PATH), drop_in.as_bytes(), 0o644)?;
-        created_files.push(PathBuf::from(SERVICE_DROP_IN_PATH));
+    install_mount(
+        [
+            (
+                Path::new(CREDENTIAL_PATH),
+                credential_body.as_bytes(),
+                0o600,
+            ),
+            (Path::new(MOUNT_UNIT_PATH), mount_unit.as_bytes(), 0o644),
+            (Path::new(SERVICE_DROP_IN_PATH), drop_in.as_bytes(), 0o644),
+        ],
+        run_systemctl,
+        || {
+            verify_active_mount(&options.source)?;
+            verify_preprovisioned_layout()
+        },
+    )
+}
 
-        run_systemctl(&["daemon-reload"])?;
-        run_systemctl(&["enable", MOUNT_UNIT_NAME])?;
-        run_systemctl(&["start", MOUNT_UNIT_NAME])?;
-        verify_active_mount(&options.source)?;
-        verify_preprovisioned_layout()?;
-        Ok(())
-    })();
-    if let Err(cause) = result {
-        rollback(&created_files);
-        return Err(cause);
+fn install_mount(
+    files: [(&Path, &[u8], u32); 3],
+    mut systemctl: impl FnMut(&[&str]) -> Result<(), CifsProvisionError>,
+    verify: impl FnOnce() -> Result<(), CifsProvisionError>,
+) -> Result<(), CifsProvisionError> {
+    let mut created_files = Vec::new();
+    for (path, body, mode) in files {
+        if let Err(cause) = write_new_file(path, body, mode) {
+            // No activation has begun. Never stop another owner's existing unit.
+            remove_created_files(&created_files);
+            return Err(cause);
+        }
+        created_files.push(path.to_path_buf());
     }
-    Ok(())
+    let result = (|| {
+        systemctl(&["daemon-reload"])?;
+        systemctl(&["enable", MOUNT_UNIT_NAME])?;
+        systemctl(&["start", MOUNT_UNIT_NAME])?;
+        verify()
+    })();
+    if result.is_err() {
+        let _ = systemctl(&["stop", MOUNT_UNIT_NAME]);
+        let _ = systemctl(&["disable", MOUNT_UNIT_NAME]);
+        remove_created_files(&created_files);
+        let _ = systemctl(&["daemon-reload"]);
+    }
+    result
 }
 
 fn validate_unc_source(source: &str) -> Result<(), CifsProvisionError> {
@@ -471,13 +491,7 @@ fn verify_preprovisioned_layout() -> Result<(), CifsProvisionError> {
     Ok(())
 }
 
-fn rollback(created_files: &[PathBuf]) {
-    let _ = Command::new("/usr/bin/systemctl")
-        .args(["stop", MOUNT_UNIT_NAME])
-        .status();
-    let _ = Command::new("/usr/bin/systemctl")
-        .args(["disable", MOUNT_UNIT_NAME])
-        .status();
+fn remove_created_files(created_files: &[PathBuf]) {
     for path in created_files.iter().rev() {
         let _ = fs::remove_file(path);
         let _ = path
@@ -485,9 +499,6 @@ fn rollback(created_files: &[PathBuf]) {
             .and_then(|parent| fs::File::open(parent).ok())
             .and_then(|directory| directory.sync_all().ok());
     }
-    let _ = Command::new("/usr/bin/systemctl")
-        .arg("daemon-reload")
-        .status();
 }
 
 fn error(message: impl Into<String>) -> CifsProvisionError {
@@ -497,6 +508,69 @@ fn error(message: impl Into<String>) -> CifsProvisionError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn provisioning_is_exclusive_and_rolls_back_only_its_own_files() {
+        for failure in ["write", "start", "verify", "none"] {
+            let root = tempfile::tempdir().unwrap();
+            let key = root.path().join("credentials");
+            let unit = root.path().join(MOUNT_UNIT_NAME);
+            let drop_in = root.path().join("storage.conf");
+            if failure == "write" {
+                fs::write(&unit, "existing").unwrap();
+            }
+            let mut calls = Vec::new();
+            let result = install_mount(
+                [
+                    (&key, b"fixture", 0o600),
+                    (&unit, b"unit", 0o644),
+                    (&drop_in, b"drop-in", 0o644),
+                ],
+                |args| {
+                    calls.push(args[0].to_owned());
+                    if args[0] == failure {
+                        return Err(error("activation failed"));
+                    }
+                    Ok(())
+                },
+                || {
+                    assert_eq!(fs::metadata(&key).unwrap().mode() & 0o777, 0o600);
+                    assert_eq!(fs::read(&drop_in).unwrap(), b"drop-in");
+                    if failure == "verify" {
+                        return Err(error("mount mismatch"));
+                    }
+                    Ok(())
+                },
+            );
+            assert_eq!(result.is_ok(), failure == "none");
+            assert_eq!(key.exists(), result.is_ok());
+            assert_eq!(drop_in.exists(), result.is_ok());
+            match failure {
+                "write" => {
+                    assert!(calls.is_empty());
+                    assert_eq!(fs::read(&unit).unwrap(), b"existing");
+                }
+                "none" => {
+                    assert_eq!(fs::read(&unit).unwrap(), b"unit");
+                    assert_eq!(calls, ["daemon-reload", "enable", "start"]);
+                }
+                _ => {
+                    assert!(!unit.exists());
+                    assert_eq!(
+                        calls,
+                        [
+                            "daemon-reload",
+                            "enable",
+                            "start",
+                            "stop",
+                            "disable",
+                            "daemon-reload"
+                        ]
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn mount_cifs_candidates_cover_supported_distribution_layouts() {

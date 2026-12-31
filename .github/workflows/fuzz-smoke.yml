@@ -61,7 +61,7 @@ jobs:
           printf 'FUZZ_CORPUS_DIR=%s/vaultlink-fuzz-corpus\nFUZZ_LOG_DIR=%s/vaultlink-fuzz-logs\n' \
             "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Install pinned cargo-fuzz
-        run: cargo install --locked cargo-fuzz --version 0.13.2
+        run: sh tools/cargo-tools/install.sh cargo-fuzz 0.13.2
       - name: Validate corpus tooling and workflow contracts
         run: |
           python3 tools/test-fuzz-corpus.py

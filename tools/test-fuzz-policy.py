@@ -174,7 +174,7 @@ class FuzzPolicyTests(unittest.TestCase):
     def test_reviewed_toolchain_and_cargo_fuzz_version_are_required(self):
         for workflow in ("fuzz.yml", "fuzz-smoke.yml", "fuzz-coverage.yml"):
             for old, new in (("toolchain: nightly-2026-07-01", "toolchain: nightly"),
-                             ("cargo-fuzz --version 0.13.2", "cargo-fuzz --version 0.13.3")):
+                             ("cargo-fuzz 0.13.2", "cargo-fuzz 0.13.3")):
                 with self.subTest(workflow=workflow, fragment=old):
                     self.reject_edit(f".github/workflows/{workflow}", old, new)
 

@@ -121,11 +121,13 @@ jobs:
           sh tools/check-version-consistency.sh --binary target/debug/vaultlink
           VAULTLINK_BIN="$PWD/target/debug/vaultlink" python3 tools/runtime-smoke.py
       - name: Deployment artifacts
-        run: shellcheck deploy/*.sh deploy/docker/*.sh tools/*.sh
+        run: shellcheck deploy/*.sh deploy/docker/*.sh tools/*.sh tools/cargo-tools/*.sh
       - name: Install pinned cargo-audit
-        run: cargo install --locked cargo-audit --version 0.22.2
+        run: sh tools/cargo-tools/install.sh cargo-audit 0.22.2
       - name: Audit workspace lockfile
         run: cargo audit --deny warnings
+      - name: Audit locked build and test tools
+        run: sh tools/cargo-tools/audit.sh
       - name: Native ${{ matrix.architecture }} release build on main
         if: github.event_name == 'push'
         run: |
@@ -153,7 +155,7 @@ jobs:
       - name: Verify native architecture
         run: test "$(uname -m)" = aarch64
       - name: Install pinned coverage tool
-        run: cargo install --locked cargo-llvm-cov --version 0.9.1
+        run: sh tools/cargo-tools/install.sh cargo-llvm-cov 0.9.1
       - name: Coverage
         run: |
           bash tools/run-coverage.sh

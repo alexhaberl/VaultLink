@@ -50,7 +50,7 @@ security-test:
 		cargo test "$$fresh_schema_test" -- --exact
 	cargo test proxy
 	cargo test auth
-	@if command -v shellcheck >/dev/null; then shellcheck deploy/*.sh deploy/docker/*.sh packaging/*.sh tools/*.sh; else echo "shellcheck is not installed; skipping script checks"; fi
+	@if command -v shellcheck >/dev/null; then shellcheck deploy/*.sh deploy/docker/*.sh packaging/*.sh tools/*.sh tools/cargo-tools/*.sh; else echo "shellcheck is not installed; skipping script checks"; fi
 	sh tools/check-supply-chain-policy.sh
 
 secret-check:

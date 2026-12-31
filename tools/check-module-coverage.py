@@ -14,6 +14,8 @@ MODULES = [
     "src/web/files/preview.rs", "src/services/public_transfer/preview.rs",
     "src/db/shares/listing.rs", "src/share_search.rs", "src/share_summary_cache.rs",
     "src/db/schema/migrations.rs", "src/db/schema/validation.rs",
+    "src/server/proxy_runtime.rs", "src/server/tls.rs",
+    "src/updates/host.rs", "src/cifs_provision.rs",
 ]
 
 

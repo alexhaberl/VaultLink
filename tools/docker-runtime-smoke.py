@@ -43,11 +43,14 @@ def make_test_certificates(directory: Path) -> tuple[str, str]:
             "-subj", "/CN=VaultLink Test Proxy CA",
             "-addext", "basicConstraints=critical,CA:TRUE",
             "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+            "-addext", "subjectKeyIdentifier=hash",
             "-keyout", "ca.key", "-out", "ca.crt")
+    leaf_extensions = ("basicConstraints=CA:FALSE\nsubjectKeyIdentifier=hash\n"
+                       "authorityKeyIdentifier=keyid:always\nkeyUsage=digitalSignature,keyEncipherment\n")
     for name in ("server", "client", "other"):
         openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={name}",
                 "-keyout", f"{name}.key", "-out", f"{name}.csr")
-        extension = ("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
+        extension = (leaf_extensions
                      + ("extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n"
                         if name == "server" else "extendedKeyUsage=clientAuth\n"))
         (directory / f"{name}.ext").write_text(extension)
@@ -65,8 +68,7 @@ def make_test_certificates(directory: Path) -> tuple[str, str]:
         "[names]\ncommonName=supplied\n"
     )
     (directory / "expired.ext").write_text(
-        "[client]\nbasicConstraints=CA:FALSE\n"
-        "keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=clientAuth\n"
+        "[client]\n" + leaf_extensions + "extendedKeyUsage=clientAuth\n"
     )
     openssl("ca", "-batch", "-notext", "-config", "expired-ca.cnf",
             "-extfile", "expired.ext", "-extensions", "client", "-in", "expired.csr",
@@ -224,6 +226,21 @@ def upload(url: str, upload_id: str, payload: bytes) -> int:
             return response.status
     except urllib.error.HTTPError as error:
         return error.code
+
+
+def check_download_during_shutdown(url: str) -> None:
+    # Keep a response larger than the socket buffers in flight across SIGTERM.
+    size = 16 * 1024 * 1024
+    docker("exec", CONTAINER, "truncate", "-s", str(size), "/mnt/storage/shared/uploads/drain.bin")
+    request = urllib.request.Request(url, headers={"X-Forwarded-For": "198.51.100.10"})
+    with open_request(request, timeout=15) as response:
+        assert response.status == 200 and response.read(1) == b"\0"
+        started = time.monotonic()
+        docker("kill", "--signal=TERM", CONTAINER)
+        time.sleep(0.25)
+        assert response.read() == bytes(size - 1), "shutdown truncated an active mTLS download"
+    assert docker("wait", CONTAINER).stdout.strip() == "0"
+    assert time.monotonic() - started < 45, "shutdown exceeded the deployment budget"
 
 
 def main() -> None:
@@ -392,7 +409,7 @@ def main() -> None:
         assert hashlib.sha256(readback).hexdigest() == upload_hash
         assert docker("exec", CONTAINER, "test", "-s", "/var/lib/vaultlink/data.sqlite").returncode == 0
         assert docker("exec", CONTAINER, "test", "-s", "/var/lib/vaultlink/secrets.keyring").returncode == 0
-        docker("stop", CONTAINER)
+        check_download_during_shutdown(url + f"/v/{share_tokens['download_upload']}/download?path=drain.bin")
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "data.sqlite"
             # SQLite may leave committed pages in the WAL at shutdown. Copy the

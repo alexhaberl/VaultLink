@@ -68,6 +68,10 @@ fn load() -> io::Result<Status> {
         }
         Err(error) => return Err(error),
     };
+    read_status(file)
+}
+
+fn read_status(file: File) -> io::Result<Status> {
     let mut bytes = Vec::new();
     file.take(MAX_MESSAGE as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > MAX_MESSAGE {
@@ -77,16 +81,20 @@ fn load() -> io::Result<Status> {
 }
 
 fn save(state: &Status) -> io::Result<()> {
-    let mut stage = tempfile::NamedTempFile::new_in(DIRECTORY)?;
+    save_in(Path::new(DIRECTORY), state)
+}
+
+fn save_in(directory: &Path, state: &Status) -> io::Result<()> {
+    let mut stage = tempfile::NamedTempFile::new_in(directory)?;
     stage
         .as_file()
         .set_permissions(fs::Permissions::from_mode(0o600))?;
     stage.write_all(&serde_json::to_vec(state)?)?;
     stage.as_file().sync_all()?;
     stage
-        .persist(Path::new(DIRECTORY).join("status.json"))
+        .persist(directory.join("status.json"))
         .map_err(|e| e.error)?;
-    File::open(DIRECTORY)?.sync_all()
+    File::open(directory)?.sync_all()
 }
 
 async fn output(program: &str, args: &[&str]) -> io::Result<String> {
@@ -593,6 +601,64 @@ pub async fn run_host(mode: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn controller_restart_reconciles_and_persists_the_interrupted_job() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("status.json");
+        let mut state = Status {
+            available: true,
+            phase: "running".into(),
+            operation: Some(Operation::Check {}),
+            request_id: Some("first-request-id".into()),
+            ..Status::default()
+        };
+        save_in(directory.path(), &state).unwrap();
+        let original = File::open(&file).unwrap();
+        assert_eq!(original.metadata().unwrap().mode() & 0o777, 0o600);
+        state = read_status(File::open(&file).unwrap()).unwrap();
+        let active = output("/bin/sh", &["-c", "echo inactive"]).await;
+        assert!(reconcile_job_state(&mut state, &active));
+        save_in(directory.path(), &state).unwrap();
+        assert_eq!(read_status(original).unwrap().phase, "running");
+        let restored = read_status(File::open(&file).unwrap()).unwrap();
+        assert_eq!(restored.error.as_deref(), Some("interrupted"));
+        assert_eq!(restored.request_id, state.request_id);
+        assert_eq!(restored.phase, "failed");
+        assert!(
+            validate_submission(&restored, "second-request-id", &Operation::Check {}, now())
+                .is_ok()
+        );
+        for invalid in [b"invalid".to_vec(), vec![b' '; MAX_MESSAGE + 1]] {
+            fs::write(&file, invalid).unwrap();
+            assert!(read_status(File::open(&file).unwrap()).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn host_commands_must_succeed_with_bounded_utf8_output() {
+        for command in ["exit 2", "printf '\\377'", "head -c 8193 /dev/zero"] {
+            assert!(job_output("/bin/sh", &["-c", command]).await.is_err());
+        }
+        let result = output(
+            "/bin/sh",
+            &[
+                "-c",
+                "echo latest_version=1.2.3; echo update_available=true",
+            ],
+        )
+        .await
+        .unwrap();
+        assert_eq!(parse_check(&result).unwrap(), ("1.2.3".into(), true));
+        for invalid in [
+            "latest_version=1",
+            "latest_version=1.2.3\nupdate_available=yes",
+            "latest_version=1.2.3\nlatest_version=1.2.4\nupdate_available=true",
+        ] {
+            assert!(parse_check(invalid).is_err());
+        }
+    }
+
     #[tokio::test]
     async fn timed_out_status_query_keeps_the_running_job_and_rejects_a_second_job() {
         let mut state = Status {

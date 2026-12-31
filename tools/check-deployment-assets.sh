@@ -115,6 +115,12 @@ grep -F -x -q 'StartLimitBurst=3' deploy/vaultlink.service \
     || fail "VaultLink service must cap parity-guard restart attempts"
 grep -F -x -q 'TimeoutStopSec=45s' deploy/vaultlink.service \
     || fail "VaultLink service must leave a ten-second margin above the 35-second application shutdown budget"
+for compose in deploy/docker/compose.yaml deploy/docker/compose.rootless.yaml; do
+    grep -Fxq '    stop_grace_period: 45s' "$compose" \
+        || fail "$compose must keep the same 45-second shutdown budget as systemd"
+done
+grep -Fxq '      terminationGracePeriodSeconds: 45' deploy/kubernetes/vaultlink.yaml \
+    || fail "Kubernetes must keep the same 45-second shutdown budget as systemd"
 grep -F -x -q 'const MAX_BLOCKING_THREADS: usize = 64;' src/server/acceptor.rs \
     || fail "the Tokio runtime must cap blocking workers at 64"
 grep -F -q '.max_blocking_threads(MAX_BLOCKING_THREADS)' src/server/runtime.rs \

@@ -690,12 +690,28 @@ if grep -E -q '(apt-get|dnf|pacman)[[:space:]].*(update|install|-S)' \
         .github/workflows/release.yml .github/workflows/distro-vms.yml; then
     report "package, reproducibility, release, and VM jobs must not install mutable build tooling"
 fi
-for tool in 'cargo-cyclonedx --version 0.5.9' 'cargo-audit --version 0.22.2'; do
-    grep -F -q "$tool" "$smoke_dockerfile" \
+runtime_base=$(sed -n 's/^ARG RUNTIME_IMAGE=//p' deploy/docker/Dockerfile.runtime)
+if ! printf '%s\n' "$runtime_base" | grep -Eq '^docker\.io/library/debian@sha256:[0-9a-f]{64}$' \
+    || ! grep -Fxq "  probe_image=$runtime_base" tools/docker-rootless-smoke.sh; then
+    report "runtime and rootless probe must use the same pinned Debian image"
+fi
+for tool in 'cargo-cyclonedx 0.5.10' 'cargo-audit 0.22.2'; do
+    grep -F -q "sh /tmp/vaultlink-tools/install.sh $tool" "$smoke_dockerfile" \
         || report "canonical container is missing pinned $tool"
-    grep -F -q "$tool" "$package_builder" \
+    grep -F -q "sh /tmp/vaultlink-tools/install.sh $tool" "$package_builder" \
         || report "native package builder is missing pinned $tool"
 done
+for pin in cargo-cyclonedx-0.5.10 cargo-audit-0.22.2 cargo-fuzz-0.13.2 cargo-llvm-cov-0.9.1; do
+    test -s "tools/cargo-tools/$pin.lock" || report "missing dependency lock for $pin"
+done
+for workflow in .github/workflows/ci.yml .github/workflows/security-audit.yml; do
+    if ! grep -Fq 'run: sh tools/cargo-tools/install.sh cargo-audit 0.22.2' "$workflow" \
+        || ! grep -Fq 'sh tools/cargo-tools/audit.sh' "$workflow"; then
+        report "$workflow must install the reviewed auditor and audit tool lockfiles"
+    fi
+done
+grep -Fq 'run: sh tools/cargo-tools/install.sh cargo-llvm-cov 0.9.1' .github/workflows/ci.yml \
+    || report "coverage must use the reviewed cargo-llvm-cov lockfile"
 
 if ! grep -Fxq '        run: cargo audit --deny warnings' .github/workflows/ci.yml \
     || ! grep -Fxq "cargo audit --deny warnings \\" tools/audit-release-candidate.sh \

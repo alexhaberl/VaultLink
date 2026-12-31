@@ -26,16 +26,39 @@ and asynchronous completion probes have deadlines.
 
 `VAULTLINK_BIN="$PWD/target/debug/vaultlink" python3 tools/runtime-smoke.py`
 exercises the real process, readiness, reopening, invalid configuration, an
-occupied port, valid/invalid TLS files, and clean SIGTERM shutdown. It requires
+occupied port, valid/invalid TLS files, and clean SIGTERM shutdown. The TLS
+test compares the served certificate before and after a failed and successful
+SIGHUP reload. The proxy test checks mTLS client pinning and both local health
+probes. The Docker runtime smoke also drains a 16 MiB mTLS download across
+SIGTERM. The process tests require
 Linux, OpenSSL and findmnt. TLS uses the real production configuration rules,
 including audited local filesystem identity for storage and SQLite. Native CI
 uses its local filesystem. In Docker, provide an isolated ext4 volume through
 `VAULTLINK_TLS_FIXTURE_DIR`, writable by the account running the smoke. Container
 overlay storage is deliberately rejected by the production mount policy.
 
+## Cargo tool dependencies
+
+Install the CI tools with `sh tools/cargo-tools/install.sh TOOL VERSION` on
+Linux. The installer checks the published crate against the SHA-256 pin,
+applies the matching dependency lock and builds with `cargo install --locked`.
+The four locks are separate from the application workspace. Run
+`sh tools/cargo-tools/audit.sh` after installing the pinned cargo-audit.
+The workspace still requires its own `cargo audit --deny warnings`.
+
+To refresh a tool, verify its published crate checksum against the registry,
+extract the verified crate in a temporary directory, apply any manifest
+adjustments from the installer, then run `cargo generate-lockfile` there.
+Review the diff in `tools/cargo-tools/TOOL-VERSION.lock`, update the pins
+and exercise the installed tool. For cargo-audit, faster-hex 0.10.1 needs
+the local manifest adjustment to use heapless 0.9.4. Remove it once the
+upstream dependency accepts the fixed series. Changes to package builder
+inputs require the builder refresh described in [the release guide](../release/README.md).
+
 ## Coverage
 
-Install `llvm-tools-preview` and the pinned `cargo-llvm-cov` **0.9.1**, then run
+Install `llvm-tools-preview` and run
+`sh tools/cargo-tools/install.sh cargo-llvm-cov 0.9.1`, then run
 `make coverage`. The script follows the tool's
 [external-test procedure](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.1/README.md#get-coverage-of-external-tests):
 
@@ -48,9 +71,9 @@ Install `llvm-tools-preview` and the pinned `cargo-llvm-cov` **0.9.1**, then run
 5. Restore the unit profiles and write `coverage/combined.lcov` with the unchanged
    **81% global line floor**. CI uploads all three reports, including on failure.
 
-`release/module-coverage.json` records the achieved, rounded-down line and
-function floors for the four critical modules and the changed/new production
-helpers. The checker uses LCOV's `LF/LH/FNF/FNH` summaries; individual `FNDA`
+`release/module-coverage.json` records line and function floors for 14 modules,
+including the proxy, TLS, host updates and CIFS setup. The checker uses LCOV's
+`LF/LH/FNF/FNH` summaries. Individual `FNDA`
 entries include instantiation groups and must not be counted as distinct source
 functions. Missing files, zero coverage, malformed floors and local regressions
 fail. `tools/test-module-coverage.py` verifies those failure cases.
@@ -61,7 +84,7 @@ process coverage alone is **26.63%**. The reports have the same source scope.
 Branch coverage remains separate because the pinned tool requires Nightly for
 that mode; no toolchain pin was changed for this implementation.
 
-| Critical module | Combined lines | Required floor |
+| Initial module sample | Initial combined lines | Initial floor |
 | --- | ---: | ---: |
 | `src/server/runtime.rs` | 56.87% | 56% |
 | `src/web/preview_zip.rs` | 72.16% | 72% |

@@ -16,7 +16,10 @@ class LocalMtlsFixture:
 
         ca_key, ca_cert = self.root / "ca.key", self.root / "ca.crt"
         openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                "-subj", "/CN=VaultLink local load test CA", "-keyout", ca_key, "-out", ca_cert)
+                "-subj", "/CN=VaultLink local load test CA",
+                "-addext", "basicConstraints=critical,CA:TRUE",
+                "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+                "-addext", "subjectKeyIdentifier=hash", "-keyout", ca_key, "-out", ca_cert)
         for name, extensions in (
             ("server", "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n"),
             ("client", "extendedKeyUsage=clientAuth\n"),
@@ -25,7 +28,9 @@ class LocalMtlsFixture:
             openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={name}",
                     "-keyout", key, "-out", request)
             extension_file = self.root / f"{name}.ext"
-            extension_file.write_text(extensions)
+            extension_file.write_text("basicConstraints=CA:FALSE\nsubjectKeyIdentifier=hash\n"
+                                      "authorityKeyIdentifier=keyid:always\n"
+                                      "keyUsage=digitalSignature,keyEncipherment\n" + extensions)
             openssl("x509", "-req", "-in", request, "-CA", ca_cert, "-CAkey", ca_key,
                     "-CAcreateserial", "-out", certificate, "-days", "1", "-extfile", extension_file)
 
