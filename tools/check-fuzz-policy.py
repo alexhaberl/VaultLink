@@ -63,7 +63,7 @@ def check(root: Path = ROOT) -> None:
     coverage = (root / ".github/workflows/fuzz-coverage.yml").read_text()
     for text in (campaign, smoke, coverage):
         require(text, "toolchain: nightly-2026-07-01", "all fuzz jobs must use the reviewed nightly")
-        require(text, "cargo install --locked cargo-fuzz --version 0.13.2",
+        require(text, "sh tools/cargo-tools/install.sh cargo-fuzz 0.13.2",
                 "all fuzz jobs must use the reviewed cargo-fuzz version")
         if "pull_request_target:" in text:
             raise ValueError("fuzz workflows must not execute pull_request_target code")

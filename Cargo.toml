@@ -22,7 +22,7 @@ argon2 = "0.6"
 askama = { version = "=0.16.1", default-features = false, features = ["derive", "std", "urlencode"] }
 axum = { version = "0.8", features = ["multipart"] }
 bytes = "1"
-axum-server = { version = "0.9", features = ["tls-rustls"] }
+axum-server = { version = "0.9.2", features = ["tls-rustls"] }
 base64 = "0.22"
 chacha20poly1305 = "0.11"
 crc32fast = "1.5"
@@ -63,7 +63,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
 tempfile = "3"
-# Keep the 0.3.0 API while using the patched Curve25519-Dalek release.
+# Pin the 0.4.0 source with stable RSA support. VaultLink retains its v1 credential allowlist.
 webauthn_rp = { git = "https://github.com/alexhaberl/webauthn_rp", rev = "073b208083125764dd2c681771604dcead659595", version = "=0.4.0", default-features = false, features = ["bin", "serde_relaxed"] }
 zeroize = "1.9"
 

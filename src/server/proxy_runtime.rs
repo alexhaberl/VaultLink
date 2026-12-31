@@ -117,47 +117,48 @@ async fn serve_proxy_application(
     cleanup: vaultlink::storage_cleanup::StorageCleanupCoordinator,
     app: axum::Router,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    serve_proxy_until(
+        config,
+        state,
+        cleanup,
+        app,
+        config::PROXY_HEALTH_ADDRESS.parse()?,
+        shutdown_signal(),
+    )
+    .await
+}
+
+async fn serve_proxy_until(
+    config: &Config,
+    state: AppState,
+    cleanup: vaultlink::storage_cleanup::StorageCleanupCoordinator,
+    app: axum::Router,
+    health_addr: std::net::SocketAddr,
+    stop: impl Future<Output = ()>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let listening = Arc::new(AtomicBool::new(false));
     let transport = config
         .reverse_proxy
         .transport
         .as_ref()
         .ok_or("proxy transport missing")?;
-    let (mut application, stop_application): (
-        tokio::task::JoinHandle<io::Result<()>>,
-        Box<dyn Fn() + Send>,
-    ) = match transport {
+    // Both listeners must drain the same set of active connections. In particular,
+    // a quiet health listener finishing first must not truncate an HTTP response.
+    let control = axum_server::Control::new();
+    let application: Pin<Box<dyn Future<Output = io::Result<()>> + Send>> = match transport {
         ProxyTransport::Unix {
             socket_path,
             proxy_uids,
         } => {
             install_noop_sighup_handler("Unix proxy transport does not reload certificates");
             let listener = bind_protected_proxy_socket(socket_path)?;
-            let handle = axum_server::Handle::new();
-            install_server_shutdown(handle.clone(), cleanup.clone());
+            let handle = axum_server::Handle::with_control(control.clone());
             let mut server = axum_server::from_unix(listener)?
                 .map(|_| UnixProxyAcceptor::new(proxy_uids.clone()))
                 .http1_only();
             harden_http_server(&mut server);
-            let start_handle = handle.clone();
-            let stop_handle = handle.clone();
-            let ready = listening.clone();
-            tokio::spawn(async move {
-                if start_handle.listening().await.is_some() {
-                    ready.store(true, Ordering::Release);
-                }
-            });
-            let ready = listening.clone();
-            let task = tokio::spawn(async move {
-                let result = server
-                    .handle(handle.clone())
-                    .serve(app.into_make_service())
-                    .await;
-                ready.store(false, Ordering::Release);
-                result
-            });
-            let stop = Box::new(move || stop_handle.shutdown());
-            (task, stop)
+            mark_proxy_ready(handle.clone(), listening.clone());
+            Box::pin(server.handle(handle).serve(app.into_make_service()))
         }
         ProxyTransport::Mtls {
             client_ca_file,
@@ -168,8 +169,7 @@ async fn serve_proxy_application(
             let addr: std::net::SocketAddr = config.server.listen_address.parse()?;
             let tls = load_proxy_mtls_config(config, client_ca_file, client_fingerprints).await?;
             let handshake_timeout = Duration::from_secs(handshake_timeout_seconds.unwrap_or(10));
-            let handle = axum_server::Handle::new();
-            install_server_shutdown(handle.clone(), cleanup.clone());
+            let handle = axum_server::Handle::with_control(control.clone());
             let mut server = axum_server::bind_rustls(addr, tls)
                 .map(|acceptor| {
                     MtlsProxyAcceptor::new(ConnectionLimitAcceptor::new_mtls(
@@ -179,64 +179,153 @@ async fn serve_proxy_application(
                 })
                 .http1_only();
             harden_http_server(&mut server);
-            let start_handle = handle.clone();
-            let stop_handle = handle.clone();
-            let ready = listening.clone();
-            tokio::spawn(async move {
-                if start_handle.listening().await.is_some() {
-                    ready.store(true, Ordering::Release);
-                }
-            });
-            let ready = listening.clone();
-            let task = tokio::spawn(async move {
-                let result = server
-                    .handle(handle.clone())
-                    .serve(app.into_make_service())
-                    .await;
-                ready.store(false, Ordering::Release);
-                result
-            });
-            let stop = Box::new(move || stop_handle.shutdown());
-            (task, stop)
+            mark_proxy_ready(handle.clone(), listening.clone());
+            Box::pin(server.handle(handle).serve(app.into_make_service()))
         }
     };
 
-    let health_addr: std::net::SocketAddr = config::PROXY_HEALTH_ADDRESS.parse()?;
-    let health_handle = axum_server::Handle::new();
-    install_server_shutdown(health_handle.clone(), cleanup.clone());
-    let health_router = vaultlink::api::local_health_router(&state, listening);
-    let health = axum_server::bind(health_addr)
+    let mut health = axum_server::bind(health_addr)
         .map(|acceptor| ConnectionLimitAcceptor::new(acceptor, None))
         .http1_only();
-    let mut health = health;
     harden_http_server(&mut health);
-    let health_stop = health_handle.clone();
-    let mut health_task = tokio::spawn(async move {
-        health
-            .handle(health_handle)
-            .serve(health_router.into_make_service())
-            .await
-    });
-    let outcome = tokio::select! {
-        result = &mut application => {
-            health_stop.shutdown();
-            let _ = tokio::time::timeout(SERVER_DRAIN_TIMEOUT, &mut health_task).await;
-            result
+    let health = health
+        .handle(axum_server::Handle::with_control(control.clone()))
+        .serve(vaultlink::api::local_health_router(&state, listening).into_make_service());
+    run_proxy_pair(application, health, control, cleanup, stop).await?;
+    Ok(())
+}
+
+fn mark_proxy_ready<A: axum_server::Address + Send + 'static>(
+    handle: axum_server::Handle<A>,
+    ready: Arc<AtomicBool>,
+) {
+    tokio::spawn(async move {
+        if handle.listening().await.is_some() {
+            ready.store(true, Ordering::Release);
         }
-        result = &mut health_task => {
-            stop_application();
-            let _ = tokio::time::timeout(SERVER_DRAIN_TIMEOUT, &mut application).await;
-            result
+    });
+}
+
+async fn run_proxy_pair(
+    application: impl Future<Output = io::Result<()>>,
+    health: impl Future<Output = io::Result<()>>,
+    control: axum_server::Control,
+    cleanup: vaultlink::storage_cleanup::StorageCleanupCoordinator,
+    stop: impl Future<Output = ()>,
+) -> io::Result<()> {
+    let servers = async { tokio::try_join!(application, health).map(|_| ()) };
+    tokio::pin!(servers);
+    let result = tokio::select! {
+        result = &mut servers => result,
+        () = stop => {
+            tracing::info!("shutdown signal received; draining active connections");
+            cleanup.request_shutdown();
+            control.graceful_shutdown(None);
+            // Bound the entire drain once, including a stalled second listener.
+            tokio::time::timeout(SERVER_DRAIN_TIMEOUT, servers).await.unwrap_or_else(|_| {
+                Err(io::Error::new(io::ErrorKind::TimedOut, "proxy drain timed out"))
+            })
         }
     };
     cleanup.request_shutdown();
-    outcome??;
-    Ok(())
+    // Also stop spawned connection tasks on a bind/serve error or timeout.
+    control.shutdown();
+    result
 }
 
 #[cfg(test)]
 mod proxy_socket_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn idle_health_listener_does_not_cancel_an_inflight_response() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let socket_dir = tempfile::tempdir_in(std::env::var("HOME").unwrap()).unwrap();
+        std::fs::set_permissions(socket_dir.path(), std::fs::Permissions::from_mode(0o750))
+            .unwrap();
+        let socket = socket_dir.path().join("drain.sock");
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let mut config = Config::load("config/development.toml").unwrap();
+        config.storage.root_mount_path = root.path().into();
+        config.storage.internal_directory = Some(root.path().join(".vaultlink-internal"));
+        config.storage.data_directory = data.path().into();
+        let state = AppState::new(config.clone()).unwrap();
+        let cleanup = state.storage_cleanup_coordinator();
+        config.reverse_proxy.transport = Some(ProxyTransport::Unix {
+            socket_path: socket.clone(),
+            proxy_uids: vec![rustix::process::geteuid().as_raw()],
+        });
+        let started = Arc::new(tokio::sync::Notify::new());
+        let stop = started.clone();
+        let app = axum::Router::new().route(
+            "/",
+            axum::routing::get(move || async move {
+                started.notify_one();
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                "completed"
+            }),
+        );
+        let serve = serve_proxy_until(
+            &config,
+            state,
+            cleanup,
+            app,
+            "127.0.0.1:0".parse().unwrap(),
+            stop.notified(),
+        );
+        let request = async {
+            while !socket.exists() {
+                tokio::task::yield_now().await;
+            }
+            let mut client = tokio::net::UnixStream::connect(socket).await.unwrap();
+            client
+                .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut response = Vec::new();
+            client.read_to_end(&mut response).await.unwrap();
+            assert!(response.ends_with(b"completed"));
+        };
+        let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(serve, request)
+        })
+        .await
+        .unwrap();
+        result.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn proxy_listeners_share_a_single_drain_deadline() {
+        let start = tokio::time::Instant::now();
+        let error = run_proxy_pair(
+            std::future::pending(),
+            async { Ok(()) },
+            axum_server::Control::new(),
+            vaultlink::storage_cleanup::StorageCleanupCoordinator::new(),
+            std::future::ready(()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(start.elapsed(), SERVER_DRAIN_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_listener_error_during_drain_is_reported() {
+        let result = run_proxy_pair(
+            async { Ok(()) },
+            async {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                Err(io::Error::from(io::ErrorKind::AddrInUse))
+            },
+            axum_server::Control::new(),
+            vaultlink::storage_cleanup::StorageCleanupCoordinator::new(),
+            std::future::ready(()),
+        )
+        .await;
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AddrInUse);
+    }
 
     #[tokio::test]
     async fn unix_acceptor_uses_kernel_peer_uid() {
@@ -259,11 +348,10 @@ mod proxy_socket_tests {
     async fn unix_acceptor_distinguishes_separate_process_uids() {
         use std::os::unix::process::CommandExt;
 
-        if rustix::process::geteuid().as_raw() != 0
-            || std::process::Command::new("python3")
-                .arg("--version")
-                .output()
-                .is_err()
+        if std::process::Command::new("python3")
+            .arg("--version")
+            .output()
+            .is_err()
         {
             return;
         }
@@ -273,23 +361,38 @@ mod proxy_socket_tests {
         let listener = tokio::net::UnixListener::bind(&path).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o777)).unwrap();
 
-        for (uid, allowed) in [(11002, true), (11003, false)] {
+        let current = rustix::process::geteuid().as_raw();
+        // Root can vary the peer identity. Unprivileged runners exercise the
+        // same real child connection against matching and mismatched lists.
+        let cases = if current == 0 {
+            [(11002, 11002, true), (11003, 11002, false)]
+        } else {
+            [(current, current, true), (current, 0, false)]
+        };
+        for (uid, permitted, allowed) in cases {
             let mut child = std::process::Command::new("python3");
             child.arg("-c").arg(
                 "import socket,sys,time; peer=socket.socket(socket.AF_UNIX); peer.connect(sys.argv[1]); time.sleep(0.2)",
             );
-            child.arg(&path).uid(uid).gid(uid);
+            child.arg(&path);
+            if current == 0 {
+                child.uid(uid).gid(uid);
+            }
             let mut child = child.spawn().unwrap();
             let (stream, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
                 .await
                 .unwrap()
                 .unwrap();
-            let accepted = UnixProxyAcceptor::new(vec![11002]).accept(stream, ()).await;
-            assert_eq!(
-                accepted.is_ok(),
-                allowed,
-                "unexpected authorization for UID {uid}"
-            );
+            let accepted = UnixProxyAcceptor::new(vec![permitted])
+                .accept(stream, ())
+                .await;
+            if allowed {
+                assert!(accepted.is_ok(), "expected authorization for UID {uid}");
+            } else {
+                assert!(
+                    matches!(accepted, Err(error) if error.kind() == io::ErrorKind::PermissionDenied)
+                );
+            }
             assert!(child.wait().unwrap().success());
         }
     }

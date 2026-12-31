@@ -26,11 +26,13 @@ ENV CARGO_HOME=/usr/local/cargo \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
 
+COPY tools/cargo-tools /tmp/vaultlink-tools
 RUN /bin/sh /tmp/install-package-builder-dependencies.sh \
         "$TARGET_ID" "$DISTRIBUTION" "$DISTRIBUTION_VERSION" "$TARGETARCH" \
         "$ARCH_SNAPSHOT_DATE" "$BASE_IMAGE" \
-    && cargo install --locked cargo-cyclonedx --version 0.5.9 \
-    && cargo install --locked cargo-audit --version 0.22.2 \
+    && sh /tmp/vaultlink-tools/install.sh cargo-cyclonedx 0.5.10 \
+    && sh /tmp/vaultlink-tools/install.sh cargo-audit 0.22.2 \
+    && rm -rf /tmp/vaultlink-tools \
     && test "$(rustc --version | awk '{print $2}')" = 1.100.1 \
     && rm -f /tmp/install-package-builder-dependencies.sh
 

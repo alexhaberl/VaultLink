@@ -43,7 +43,7 @@ jobs:
         with:
           toolchain: ${{ steps.rust_toolchain.outputs.channel }}
       - name: Install pinned cargo-audit
-        run: cargo install --locked cargo-audit --version 0.22.2
+        run: sh tools/cargo-tools/install.sh cargo-audit 0.22.2
       - name: Fetch frozen candidate without executing its code
         shell: bash
         run: |
@@ -52,7 +52,9 @@ jobs:
           git fetch --no-tags --depth=1 origin "$AUDIT_COMMIT"
       - name: Audit committed candidate lockfile
         id: audit
-        run: sh tools/audit-release-candidate.sh "$AUDIT_COMMIT" "$RUNNER_TEMP/security-audit"
+        run: |
+          sh tools/audit-release-candidate.sh "$AUDIT_COMMIT" "$RUNNER_TEMP/security-audit"
+          sh tools/cargo-tools/audit.sh
       - name: Archive security audit evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -3,7 +3,7 @@
 The [threat model](THREAT_MODEL.md) defines protected assets, attacker
 capabilities, trust boundaries, security invariants, abuse cases, and accepted
 residual risks. This policy remains authoritative for supported versions,
-operational requirements, advisory exceptions, and vulnerability reporting.
+operational requirements, dependency checks, and vulnerability reporting.
 
 ## Supported versions
 

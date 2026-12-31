@@ -162,7 +162,7 @@ Use native Linux with Python 3.11+, Rustup, Make, and the pinned tools:
 
 ```sh
 rustup toolchain install nightly-2026-07-01 --profile minimal --component rust-src --component llvm-tools-preview
-cargo install --locked cargo-fuzz --version 0.13.2
+sh tools/cargo-tools/install.sh cargo-fuzz 0.13.2
 python3 tools/test-fuzz-corpus.py
 make fuzz-parallel
 ```

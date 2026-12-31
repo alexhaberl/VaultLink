@@ -115,7 +115,7 @@ if ! grep -q 'rootless' "$RUNNER_TEMP/vaultlink-rootless-info.json"; then
 fi
 docker info --format '{{.DockerRootDir}} {{json .SecurityOptions}}'
 if [[ ${VAULTLINK_PROBE_ONLY:-0} == 1 ]]; then
-  probe_image=docker.io/library/debian@sha256:f324c7ff54321e8d9c588493a20244965938ce0aa50bbd1022d38010e9ffc4b1
+  probe_image=docker.io/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
   docker pull "$probe_image"
   docker run --rm --network host --user 10001:10001 \
     --entrypoint /bin/true "$probe_image"

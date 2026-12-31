@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import signal
 import socket
 import sqlite3
@@ -14,6 +15,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,8 +49,38 @@ def rejects(config: Path, label: str) -> None:
     print(f"runtime: rejected {label}")
 
 
-def start_and_shutdown(config: Path, url: str, log: Path) -> None:
-    context = ssl._create_unverified_context()  # Only this generated local test certificate.
+def check_tls_reload(process: subprocess.Popen, url: str, log: Path, cert: Path, key: Path) -> None:
+    address = urllib.parse.urlsplit(url)
+    original = cert.read_text()
+    replacement = subprocess.check_output(
+        ["openssl", "req", "-x509", "-key", str(key), "-days", "1",
+         "-subj", "/CN=renewed", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"],
+        text=True, timeout=20)
+    assert replacement != original
+    for content, expected, message in [
+        ("invalid", original, "previous certificate remains active"),
+        (replacement, replacement, "TLS certificate reloaded after SIGHUP"),
+    ]:
+        cert.write_text(content)
+        process.send_signal(signal.SIGHUP)
+        deadline = time.monotonic() + 5
+        while message not in log.read_text():
+            assert time.monotonic() < deadline and process.poll() is None, log.read_text()
+            time.sleep(0.05)
+        presented = ssl.get_server_certificate((address.hostname, address.port), timeout=3)
+        assert ssl.PEM_cert_to_DER_cert(presented) == ssl.PEM_cert_to_DER_cert(expected)
+
+
+def start_and_shutdown(config: Path, url: str, log: Path, *, proxy: Path | None = None,
+                       reload_files: tuple[Path, Path] | None = None) -> None:
+    headers = {}
+    if proxy:
+        context = ssl.create_default_context(cafile=str(proxy / "ca.crt"))
+        context.load_cert_chain(proxy / "client.crt", proxy / "client.key")
+        headers["X-Forwarded-For"] = "198.51.100.10"
+    else:
+        context = ssl._create_unverified_context()  # Only this generated local test certificate.
+    request = urllib.request.Request(url + "/api/v2/health/ready", headers=headers)
     with log.open("wb") as output:
         process = subprocess.Popen([str(BIN), "--config", str(config)], stdout=output, stderr=output)
         try:
@@ -56,13 +88,30 @@ def start_and_shutdown(config: Path, url: str, log: Path) -> None:
             while time.monotonic() < deadline:
                 assert process.poll() is None, log.read_text()
                 try:
-                    with urllib.request.urlopen(url + "/api/v2/health/ready", context=context, timeout=1) as response:
+                    with urllib.request.urlopen(request, context=context, timeout=1) as response:
                         assert json.load(response)["ok"] is True
                         break
                 except (OSError, urllib.error.URLError):
                     time.sleep(0.05)
             else:
                 raise AssertionError(f"readiness timeout: {log.read_text()}")
+            if reload_files:
+                check_tls_reload(process, url, log, *reload_files)
+            if proxy:
+                for probe in ("--live", "--ready"):
+                    subprocess.run([str(BIN), "health-check", probe], check=True, timeout=10)
+                other = ssl.create_default_context(cafile=str(proxy / "ca.crt"))
+                other.load_cert_chain(proxy / "other.crt", proxy / "other.key")
+                try:
+                    urllib.request.urlopen(request, context=other, timeout=3)
+                except urllib.error.HTTPError as error:
+                    raise AssertionError("unapproved certificate reached HTTP") from error
+                except (ssl.SSLError, ConnectionError, urllib.error.URLError):
+                    pass
+                else:
+                    raise AssertionError("unapproved proxy certificate was accepted")
+                with urllib.request.urlopen(request, context=context, timeout=3) as response:
+                    assert json.load(response)["ok"] is True
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=40) == 0, log.read_text()
             assert "shutdown signal received; draining active connections" in log.read_text()
@@ -85,6 +134,8 @@ def cli_smoke(config: Path, work: Path, original: str) -> None:
     command("health-check", "--unknown", success=False)
     command("health-bootstrap", "unexpected", success=False)
     with socket.socket() as occupied:
+        # A previous mTLS smoke may still have health connections in TIME_WAIT.
+        occupied.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         occupied.bind(("127.0.0.1", 8082))
         occupied.listen()
         result = command("health-bootstrap", success=False)
@@ -213,8 +264,23 @@ def main() -> None:
             tls = tls.replace(json.dumps(str(mount / ".vaultlink-internal")), json.dumps(str(internal)))
             tls = tls.replace(json.dumps(str(work / "data")), json.dumps(str(tls_data)))
             tls = tls.replace("require_mount = false", f"require_mount = true\nexpected_filesystem_type = {json.dumps(filesystem)}\nexpected_mount_source = {json.dumps(source)}")
+            config.write_text(tls.replace("reload_on_cert_change = false", "reload_on_cert_change = true"))
+            start_and_shutdown(config, f"https://127.0.0.1:{port}", work / "tls.log", reload_files=(cert, key))
+            proxy = work / "certificates"
+            proxy.mkdir(mode=0o700)
+            generate = runpy.run_path(str(ROOT / "tools/docker-runtime-smoke.py"))["make_test_certificates"]
+            fingerprint, _ = generate(proxy)
+            (proxy / "server.key").chmod(0o600)
+            mtls = tls.replace('mode = "standalone_tls"', 'mode = "reverse_proxy"')
+            mtls = mtls.replace("[reverse_proxy]\nenabled = false", "[reverse_proxy]\nenabled = true")
+            mtls = mtls.replace("trust_x_forwarded_headers = false", "trust_x_forwarded_headers = true")
+            mtls = mtls.replace(str(cert), str(proxy / "server.crt")).replace(str(key), str(proxy / "server.key"))
+            mtls += ('\n[reverse_proxy.transport]\nkind = "mtls"\n'
+                     f'client_ca_file = {json.dumps(str(proxy / "ca.crt"))}\n'
+                     f'client_fingerprints = ["{fingerprint}"]\n')
+            config.write_text(mtls)
+            start_and_shutdown(config, f"https://127.0.0.1:{port}", work / "mtls.log", proxy=proxy)
             config.write_text(tls)
-            start_and_shutdown(config, f"https://127.0.0.1:{port}", work / "tls.log")
             valid_certificate = cert.read_bytes()
             cert.write_text("invalid certificate")
             rejects(config, "invalid TLS certificate")
