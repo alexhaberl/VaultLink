@@ -7,7 +7,7 @@ operational requirements, dependency checks, and vulnerability reporting.
 
 ## Supported versions
 
-Release line: The currently supported release is `0.7.4`.
+Release line: `0.7.5` is unreleased development. The currently supported release is `0.7.4`.
 Its supported deployment targets are:
 
 - Native packages for Debian 13 and Ubuntu 24.04/26.04 LTS on amd64/arm64,

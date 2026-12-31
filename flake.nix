@@ -8,7 +8,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     previous = {
-      url = "github:alexhaberl/VaultLink/b854c5b65be78880ef90a907cd5be072bb49becf";
+      url = "github:alexhaberl/VaultLink/1a70f6fcacc314dc12f6f066281c826260fbfa79";
       flake = false;
     };
   };
@@ -16,7 +16,7 @@
   outputs = { self, nixpkgs, rust-overlay, previous }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
-      # The candidate and the 0.7.3 upgrade fixture pin the same Git revisions.
+      # The candidate and the 0.7.4 upgrade fixture pin the same Git revisions.
       cargoLockOutputHashes = {
         "rustls-acme-0.15.4" = "sha256-HZYCo1QyQK8KM1B/+gywJRV8hD0JQXJM9ttZOkHDMew=";
         "webauthn_rp-0.4.0+spec-3" = "sha256-ByBKhWFbCS0FjZuPNnkz/M2CNgpgVEoSQroGWYEjA/A=";
@@ -42,7 +42,7 @@
           oldPackage = pkgs.callPackage ./nix/package.nix {
             inherit cargoLockOutputHashes;
             source = previous;
-            packageVersion = "0.7.3";
+            packageVersion = "0.7.4";
             cargoLockFile = "${previous}/Cargo.lock";
           };
           mkTest = name: import (./nix/tests + "/${name}.nix") {
