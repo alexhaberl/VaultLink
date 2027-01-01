@@ -5,8 +5,8 @@ LC_ALL=C
 LANG=C
 export LC_ALL LANG
 
-[ "$#" -eq 1 ] || {
-    echo "usage: $0 x86_64-linux|aarch64-linux" >&2
+[ "$#" -eq 1 ] || [ "$#" -eq 2 ] || {
+    echo "usage: $0 x86_64-linux|aarch64-linux [local|smb|upgrade]" >&2
     exit 64
 }
 system=$1
@@ -15,7 +15,15 @@ case "$system" in
     *) echo "unsupported Nix qualification system: $system" >&2; exit 64 ;;
 esac
 
-for check in local smb upgrade; do
+shift
+if [ "$#" -eq 0 ]; then
+    set -- local smb upgrade
+fi
+for check do
+    case "$check" in
+        local|smb|upgrade) ;;
+        *) echo "unsupported Nix VM check: $check" >&2; exit 64 ;;
+    esac
     output=$(nix eval --raw ".#checks.$system.$check.outPath" --no-write-lock-file)
     if [ "$(printf '%s\n' "$output" | wc -l)" -ne 1 ] \
         || ! printf '%s\n' "$output" \
