@@ -33,24 +33,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
+      - uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
         with:
           kvm: ${{ matrix.architecture == 'amd64' }}
-      - name: Restore Nix store; save only successful main builds
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
-        with:
-          primary-key: nix-v1-${{ runner.os }}-${{ matrix.system }}-${{ hashFiles('flake.lock', 'rust-toolchain.toml') }}-${{ github.sha }}
-          restore-prefixes-first-match: |
-            nix-v1-${{ runner.os }}-${{ matrix.system }}-${{ hashFiles('flake.lock', 'rust-toolchain.toml') }}-
-            nix-v1-${{ runner.os }}-${{ matrix.system }}-
-          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          gc-max-store-size-linux: 4G
+      # Use Nix's binary caches. Restoring a whole store with cache-nix-action
+      # v7 merges an incompatible ValidPaths schema on Determinate Nix 3.25.
+      # https://github.com/nix-community/cache-nix-action/issues/372
       - name: Verify source identities and fresh VM-test preparation
         if: matrix.architecture == 'amd64'
         run: |
           python3 tools/test-nix-source.py
           python3 tools/test-nix-qualification.py
-      - name: Build twice and boot local and SMB NixOS guests
+      - name: Build twice and boot local, SMB and upgrade NixOS guests
         id: qualification
         shell: bash
         env:
@@ -80,6 +74,7 @@ jobs:
           printf 'system=%s\ncommit=%s\nacceleration=%s\nfree_kib=%s\n' \
             "$NIX_SYSTEM" "$GITHUB_SHA" "$acceleration" "$available_kib" >"evidence/$ARCHITECTURE.txt"
           for attempt in 1 2; do
+            started=$SECONDS
             rebuild=()
             # A cache hit must not turn either of the two builds into a lookup.
             if [[ "$attempt" == 2 ]] \
@@ -94,12 +89,20 @@ jobs:
               >"evidence/binary-$attempt.sha256"
             nix hash path --type sha256 "$output" \
               >"evidence/output-$attempt.sha256"
+            printf 'build_%s_seconds=%s\n' "$attempt" "$((SECONDS - started))" \
+              | tee -a "evidence/$ARCHITECTURE-timing.env"
           done
           cmp evidence/binary-1.sha256 evidence/binary-2.sha256
           cmp evidence/output-1.sha256 evidence/output-2.sha256
-          nix build ".#checks.$NIX_SYSTEM.local" --no-link --no-write-lock-file
-          nix build ".#checks.$NIX_SYSTEM.smb" --no-link --no-write-lock-file
-          nix build ".#checks.$NIX_SYSTEM.upgrade" --no-link --no-write-lock-file
+          # Schedule the three independent test derivations together. Nix
+          # shares prerequisites and fails the build if any guest fails.
+          started=$SECONDS
+          nix build --max-jobs 3 --no-link --no-write-lock-file \
+            ".#checks.$NIX_SYSTEM.local" \
+            ".#checks.$NIX_SYSTEM.smb" \
+            ".#checks.$NIX_SYSTEM.upgrade"
+          printf 'vm_checks_seconds=%s\n' "$((SECONDS - started))" \
+            | tee -a "evidence/$ARCHITECTURE-timing.env"
           cat evidence/binary-1.sha256 evidence/output-1.sha256 \
             >>"evidence/$ARCHITECTURE.txt"
           printf 'state=success\n' >"evidence/$ARCHITECTURE.env"
@@ -143,6 +146,6 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
               -f state="$state" \
               -f context="vaultlink/nixos-$architecture" \
-              -f description="NixOS 26.05 package, reproducibility, local and SMB VM tests: $state" \
+              -f description="NixOS 26.05 package, reproducibility, local, SMB and upgrade VM tests: $state" \
               -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           done

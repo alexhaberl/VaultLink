@@ -536,7 +536,7 @@ mod tests {
 
         // This real FIFO waiter gets the global slot before the candidate can
         // pass its first admission stage. No runtime scheduling is assumed.
-        let mut catcher = Box::pin(database.acquire_runtime_permit());
+        let mut catcher = std::pin::pin!(database.acquire_runtime_permit());
         assert!(catcher.as_mut().poll(&mut context).is_pending());
         let started = Instant::now();
         let admission_database = database.clone();
