@@ -8,9 +8,11 @@ It does not amend the immutable 0.7.1 release or its eleven-gate history.
    Pin one reviewed Nixpkgs 26.05 revision. Update the upgrade fixture's
    source pin to the actual immediately preceding supported VaultLink release
    before the candidate freeze. Check current NixOS support dates.
-2. Build the package twice, without reusing its output, on native GitHub
-   amd64 and arm64 runners. Compare binary and Nix output hashes. Boot the
-   local-storage, SMB and old-version upgrade guests on both architectures and review evidence for
+2. Build the package independently on three native GitHub runners per
+   architecture (amd64 and arm64). Each worker boots one fresh guest for
+   local storage, SMB or old-version upgrade and recovery. Require matching
+   binary and full Nix output hashes across all three builds of each
+   architecture. Check all six results against the commit and review evidence for
    mount identity, access control, readiness, transfer integrity, SQLite,
    restart and recovery behavior.
 3. Require `vaultlink/nixos-amd64` and `vaultlink/nixos-arm64` from successful

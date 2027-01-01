@@ -70,7 +70,7 @@ class NixVmQualificationTests(unittest.TestCase):
         self.state = self.root / "state.json"
         self.plan_path = self.root / "plan.json"
 
-    def run_helper(self, system="x86_64-linux", valid=(), overrides=None, **options):
+    def run_helper(self, system="x86_64-linux", valid=(), overrides=None, guest=None, **options):
         outputs = {
             f".#checks.{system}.{name}.outPath": path
             for name, path in OUTPUTS.items()
@@ -90,7 +90,7 @@ class NixVmQualificationTests(unittest.TestCase):
         shell = shutil.which("sh")
         self.assertIsNotNone(shell, "these POSIX-helper tests require sh")
         return subprocess.run(
-            [shell, str(HELPER), system], env=environment, cwd=ROOT,
+            [shell, str(HELPER), system, *([] if guest is None else [guest])], env=environment, cwd=ROOT,
             capture_output=True, text=True, check=False,
         )
 
@@ -119,6 +119,23 @@ class NixVmQualificationTests(unittest.TestCase):
         result = self.run_helper(valid=paths)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call[2] for call in self.calls() if call[:2] == ["nix-store", "--delete"]], paths)
+
+    def test_worker_only_clears_its_assigned_guest(self):
+        for guest, path in OUTPUTS.items():
+            with self.subTest(guest=guest):
+                result = self.run_helper(guest=guest, valid=OUTPUTS.values())
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls(), [
+                    ["nix", "eval", "--raw", f".#checks.x86_64-linux.{guest}.outPath", "--no-write-lock-file"],
+                    ["nix-store", "--check-validity", path],
+                    ["nix-store", "--delete", path],
+                ])
+
+    def test_unknown_guest_is_rejected_before_evaluation(self):
+        for guest in ("", "package", "local smb", "upgrade.outPath"):
+            result = self.run_helper(guest=guest)
+            self.assertEqual(result.returncode, 64)
+            self.assertEqual(self.calls(), [])
 
     def test_invalid_output_paths_are_refused_before_any_store_mutation(self):
         for path in ("", "/tmp/result", "/nix/store/../result", OUTPUTS["local"] + "/child",
