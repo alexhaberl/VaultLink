@@ -2,19 +2,19 @@
 
 The first official Kubernetes target is Kubernetes 1.36 with one VaultLink pod,
 local ext4 persistent volumes and the same signed, digest-pinned GHCR image as
-Docker Engine. The published 0.7.4 release includes this image. The native CI
+Docker Engine. The published 0.7.5 release includes this image. The native CI
 suite tests this manifest in a Kubernetes 1.36 kind cluster on both architectures.
 Do not treat a green Kubernetes control-plane status alone as a VaultLink
 readiness check.
 
-Verified `v0.7.4` multiarch index (Linux amd64 and arm64):
+Verified `v0.7.5` multiarch index (Linux amd64 and arm64):
 
 ```text
-ghcr.io/alexhaberl/vaultlink@sha256:196229032d6d18e2788a6e7e449ce3b9179796d1452260a383cc3ed3c4ad8306
+ghcr.io/alexhaberl/vaultlink@sha256:41ad23acbe1882d939bae6f214624458f864293d127c3b0ef92f8d387a98d4b7
 ```
 
 Public pulls, binary identities and runtime tests for both architectures are
-recorded in [the publication receipt](../release/publication-0.7.4.json).
+recorded in [the publication receipt](../release/publication-0.7.5.json).
 
 ## Storage and manifests
 

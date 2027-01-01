@@ -2,16 +2,30 @@
 
 | Field | Value |
 | --- | --- |
-| Last reviewed | 2026-12-14 (0.7.4 publication review) |
-| Review baseline | 0.7.4 signed release at `1a70f6fcacc314dc12f6f066281c826260fbfa79` |
-| Applies to | 0.7.4 native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
-| Companion documents | [Security policy](SECURITY.md), [0.7.4 release checklist](docs/RELEASE-CHECKLIST-0.7.4.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
-| Release state | [`release/release-state.json`](release/release-state.json): 0.7.4 supported (published 2026-12-14), 0.7.3, 0.7.2, 0.7.1, 0.7.0 and 0.6.0 superseded, 0.5.0 withdrawn |
+| Last reviewed | 2027-01-01 (0.7.5 publication review) |
+| Review baseline | 0.7.5 signed release at `89b5a2175f18466f1f70013a43315a61287f71f3` |
+| Applies to | 0.7.5 native packages, NixOS 26.05 and verified Docker/rootless/Kubernetes deployments |
+| Companion documents | [Security policy](SECURITY.md), [0.7.5 release checklist](docs/RELEASE-CHECKLIST-0.7.5.md), [runner strategy](docs/GITHUB-HOSTED-RUNNERS.md) |
+| Release state | [`release/release-state.json`](release/release-state.json): 0.7.5 supported (published 2027-01-01), 0.7.4, 0.7.3, 0.7.2, 0.7.1, 0.7.0 and 0.6.0 superseded, 0.5.0 withdrawn |
 
-The [publication receipt](release/publication-0.7.4.json) records the
+The [publication receipt](release/publication-0.7.5.json) records the
 signed tag, native packages, fresh audits and public container verification.
 The [0.7.2 receipt](release/publication-0.7.2.json) retains the final historical
 72-hour soak measurements.
+
+## 0.7.5 security review
+
+The application and health listeners share a bounded shutdown deadline.
+An interrupted client may still need to check the outcome of an upload.
+Authenticated Unix sockets and mTLS retain their existing trust boundaries.
+CIFS rollback removes only configuration files created by the failed setup
+and preserves an existing mount on exclusive creation failure.
+
+Build tools use checksum-verified crates and pinned dependency locks.
+The [preparation review](release/preparation-0.7.5.md) records the package
+builder comparison. The fresh evidence and pre-publication audits cover
+the exact application lockfile. Passkey upgrade and rollback checks used
+the signed 0.7.4 package and the frozen 0.7.5 package with schema 12.
 
 ## 0.7.4 security review
 
@@ -103,7 +117,7 @@ The supported deployment trusts the exact Debian, Ubuntu, Fedora, or Arch
 package target named in `docs/PACKAGING.md`, the Linux security primitives used
 by VaultLink, the native package database, the configured TLS endpoint, the
 audited local filesystem, and the operator-managed identities and ACLs
-described in `SECURITY.md`. The 0.7.4 deployments additionally trust
+described in `SECURITY.md`. The 0.7.5 deployments additionally trust
 the reviewed NixOS flake and host module or the OCI runtime, container engine,
 or Kubernetes node and volume administrator. Required kernel primitives include
 `openat2(2)`, `renameat2(2)`, and statx mount IDs. A derivative or different OS
@@ -195,7 +209,7 @@ flowchart LR
 ## Security invariants
 
 These properties are intended to remain true across supported deployments and
-the reviewed 0.7.4 design where applicable. A change that weakens one
+the reviewed 0.7.5 design where applicable. A change that weakens one
 requires an explicit threat-model review.
 
 | ID | Invariant | Primary enforcement and evidence |
@@ -219,7 +233,7 @@ requires an explicit threat-model review.
 | INV-17 | An upload ID cannot publish twice, cross owners, or turn an uncertain commit into an automatic resend | `src/upload_operation.rs`, `src/db/upload_operations.rs`, scoped hash-only records, request fingerprints, durable `committing` state, terminal `outcome_unknown`, and upload crash/retry tests |
 | INV-18 | Public uploads cannot create unbounded new directories or publish after Share revocation | schema-11 per-Share directory accounting, storage mutation guard, authority recheck before publication, quota and revocation tests |
 | INV-19 | Reverse-proxy application traffic cannot bypass authenticated peer transport | protected Unix socket with `SO_PEERCRED` UID allowlist or server/client mTLS with client-CA and leaf-fingerprint checks; loopback-only separate health listener and negative transport tests |
-| INV-20 | A 0.7.4 deployment cannot claim supported provenance from a development build or mismatched runtime | exact signed tag, pinned Nix flake revision or GHCR index digest, same-tag deployment files, native NixOS/Docker architecture gates, and public OCI binary rechecks |
+| INV-20 | A 0.7.5 deployment cannot claim supported provenance from a development build or mismatched runtime | exact signed tag, pinned Nix flake revision or GHCR index digest, same-tag deployment files, native NixOS/Docker architecture gates, and public OCI binary rechecks |
 | INV-21 | A second workload cannot silently share VaultLink's state/storage pair | service-owned lock domain and mount checks, NixOS mount dependency, distinct Docker volumes or mounts, Kubernetes single replica with `Recreate`, and restart/recovery smokes |
 
 ## Threat register
@@ -302,7 +316,7 @@ test evidence against which each case is reviewed.
 
 The following are explicit design decisions, not undisclosed guarantees.
 Reconfirmed for 0.7.0 on 2026-09-04; each remains subject to its stated
-condition and review trigger. These conditions still apply to 0.7.4.
+condition and review trigger. These conditions still apply to 0.7.5.
 
 | ID | Accepted risk | Required condition |
 | --- | --- | --- |
@@ -318,9 +332,9 @@ condition and review trigger. These conditions still apply to 0.7.4.
 | RA-11 | The supported source repository and release are public | Public users may read, fork, and propose changes but receive no implicit write, tag, environment-approval, signing-secret, or release authority; branch, tag, and environment protections remain mandatory |
 | RA-12 | VaultLink does not operate APT, DNF, or Pacman repositories and depends on GitHub retaining old package assets | Repository-level immutable releases protect future published assets; whole package releases are never deleted, and updates fail closed when the authenticated old package cannot be obtained |
 
-### Operational conditions for 0.7.4
+### Operational conditions for 0.7.5
 
-The [release checklist](docs/RELEASE-CHECKLIST-0.7.4.md) records the verified
+The [release checklist](docs/RELEASE-CHECKLIST-0.7.5.md) records the verified
 package, VM and public container results. The following conditions remain
 binding after qualification.
 
@@ -356,9 +370,9 @@ this document alone:
   native architecture/rootless/Kubernetes smokes, and the separate public OCI
   digest/binary proof when those workflows succeed for the exact candidate;
 - exact-commit nine-target package reproducibility, full-system VM, per-target
-  load and upgrade evidence in `docs/RELEASE-CHECKLIST-0.7.4.md`.
+  load and upgrade evidence in `docs/RELEASE-CHECKLIST-0.7.5.md`.
 
-The [preparation audit](release/preparation-0.7.4.md) precedes final
+The [preparation audit](release/preparation-0.7.5.md) precedes final
 qualification. A successful evidence audit cannot replace the audit
 immediately before publication.
 
@@ -377,6 +391,7 @@ immediately before publication.
 | 2026-10-05 | `eef652c9d5bb6e7f9420a5a915a01458a54dd94f` (published `v0.7.2`) | Publication evidence reconciliation | Verified all exact-commit native/package/VM/Fuzz/NixOS/Docker gates, full 72-hour soak with twelve full profiles, fresh collection and pre-publication audits, immutable 21-asset release, and both public OCI binary/runtime proofs. CR-01 through CR-03 retain their operational conditions; no new residual risk is accepted. Evidence: `release/publication-0.7.2.json`. |
 | 2026-12-13 | `b854c5b65be78880ef90a907cd5be072bb49becf` (published `v0.7.3`) | TLS, passkey and timestamp compatibility, verification of INV-20, TM-SC-11, TM-OPS-01 and CR-01 through CR-03 | All 14 commit gates, both fresh audits, package verification and both anonymous GHCR pulls passed. QUAL-006 records the accepted loss of multi-day coverage and strict full-load timing. See [the receipt](release/publication-0.7.3.json). |
 | 2026-12-14 | `1a70f6fcacc314dc12f6f066281c826260fbfa79` (published 0.7.4) | Same-origin framing for inline PDFs and explicit mTLS provider | All 14 commit gates and both audits passed. The [receipt](release/publication-0.7.4.json) records the signed packages and both anonymous GHCR checks. |
+| 2027-01-01 | `89b5a2175f18466f1f70013a43315a61287f71f3` (published 0.7.5) | Proxy shutdown, CIFS rollback and build-tool locks | All 14 commit gates and both audits passed. The [receipt](release/publication-0.7.5.json) records the signed packages and both anonymous GHCR checks. |
 
 ## Review triggers
 
