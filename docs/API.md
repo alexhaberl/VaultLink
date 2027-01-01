@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-This reference describes the supported **0.7.4 release**.
+This reference describes the supported **0.7.5 release**.
 The superseded **0.7.1** release does not have the upload preparation and
 operation-ID routes or require preissued upload IDs. Monitoring and
 service-token routes are available since **0.7.0**, but not in **0.6.0**.
@@ -87,7 +87,7 @@ JSON errors have this envelope:
 
 ### Inline PDF previews
 
-VaultLink 0.7.4 lets the browser embed a PDF from the same origin. The
+VaultLink 0.7.5 lets the browser embed a PDF from the same origin. The
 preview page supplies the authorized URL for the file. The raw endpoints
 are `/admin/preview/raw`, `/v/:token/preview/raw` and
 `/api/v2/public/shares/:token/preview/raw`.
